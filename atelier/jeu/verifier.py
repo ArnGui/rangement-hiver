@@ -97,9 +97,9 @@ def parcours(nav, nom, **k):
     g.click('[data-fait]')
     # La ville : on y arrive en skiant, et les trois victoires sont comptées
     g.evaluate("()=>{const v=JSON.parse(localStorage['grand-rangement-v2']);}")
-    g.evaluate('__jeu.aller(2)')
+    g.evaluate('__jeu.aller(3)')
     g.keyboard.press('Escape')
-    g.evaluate('__jeu.poser(24+3*27-10-1.5)')
+    g.evaluate('__jeu.poser(__jeu.X_GEANTS-1.5)')
     avancer(g, .5)
     assert 'Trois géants' in g.inner_text('#carte'), g.inner_text('#carte')[:200]
     deborde(g)
@@ -155,8 +155,10 @@ def haltes(nav):
     """À chaque halte, le sol est plat et la carte reste ouverte : au premier passage, puis quand on y repasse doucement."""
     g = ouvrir(nav, 'haltes', viewport={'width': 1280, 'height': 720})
     g.click('#jouer')
-    ville = 24 + 3 * 27 - 10
-    for nom, x in [(f'étape {i+1}', 24 + 27 * i - .9) for i in range(10)] + [('la ville', ville), ('le chalet', 24 + 270 - .9)]:
+    ville = g.evaluate('__jeu.X_GEANTS')
+    # Chaque carte, avec le décor derrière elle
+    RACCORD = [('Tes mots de passe', 'La forêt'), ('Ton navigateur', 'Le lac gelé'), ('Tes documents', 'Le lac gelé'), ('Tes trois copies', 'La grotte de glace'), ('Adieu Gmail', 'La ville des géants'), ('La double authentification', 'La forêt'), ('Ton téléphone', 'La forêt'), ('Ton argent', 'Le marché de Noël'), ('Ton ordi', 'Le village bien rangé'), ('Tes fichiers', 'Le village bien rangé'), ('Quitter les géants', 'La ville des géants'), ('Un chocolat', 'Le dernier refuge')]
+    for (titre, decor), (nom, x) in zip(RACCORD, [(f'étape {i+1}', 24 + 27 * i - .9) for i in range(10)] + [('la ville', ville), ('le chalet', 24 + 270 - .9)]):
         assert abs(g.evaluate('x=>__jeu.sol(x+1.5)-__jeu.sol(x-1.5)', x)) < .02, nom + ' : le sol penche'
         g.evaluate('__jeu.aller(-1)')  # oublie les haltes déjà vues
         for passage in ('premier passage', 'retour'):
@@ -172,6 +174,9 @@ def haltes(nav):
             avancer(g, .5)
             assert g.is_visible('#carte'), (nom, passage, 'pas de carte')
             avant = g.inner_text('#carte h2')
+            assert avant.startswith(titre), (nom, passage, avant)
+            assert {g.evaluate('x=>__jeu.lieu(x)', x + d) for d in (-3, 0, 7)} == {decor}, (nom, 'mauvais décor')
+            photo(g, 'halte_' + nom.replace(' ', '')) if passage == 'retour' else None
             g.evaluate('()=>{for(let i=0;i<1200;i++)__jeu.avancer(1/60,true)}')  # 20 secondes de lecture
             assert g.is_visible('#carte') and g.inner_text('#carte h2') == avant, (nom, passage, 'la carte se ferme')
     assert not g.erreurs, g.erreurs[:3]
@@ -197,6 +202,13 @@ def plus_tard(nav):
             g.click('#hibou [data-r="0"]')
     assert '2d2' not in partie(g)['c'] and 'thermos' not in partie(g)['l']
     assert not g.erreurs, g.erreurs[:3]
+    # La double authentification : un mode d'emploi par boîte mail, dans l'ordre Proton, Google, Autre
+    aller(g, 5)
+    assert g.locator('.cas summary').all_inner_texts() == ['Proton', 'Google', 'Autre']
+    g.click('.cas summary >> nth=0')
+    assert g.locator('.cas details[open] a').count() == 2
+    deborde(g)
+    photo(g, 'proton')
     # Le raccourci caché
     g.keyboard.press('Escape')
     with g.expect_navigation(timeout=8000):

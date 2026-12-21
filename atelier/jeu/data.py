@@ -49,7 +49,7 @@ for e in ETAPES:
     jeu.append(dict(
         t=f(e['t']), p=f(e['p']), u=e['u'], a=e['a'], x=e['x'],
         d=[f(titre) for titre, _, _, _ in e['g']],
-        g=[[f(phrase), bouton(b), [f(plus[0]), f(plus[1]), bouton(plus[2])] if plus else None] for _, phrase, b, plus in e['g']],
+        g=[[f(phrase), bouton(b), [[f(x[0]), f(x[1]), [bouton(b2) for b2 in x[2:] if b2]] for x in (plus if isinstance(plus, list) else [plus])] if plus else None] for _, phrase, b, plus in e['g']],
         k=[[q[0], f(q[1]), f(q[2]), bouton(q[3]) if len(q) > 3 else None] for q in e['k']],
         r=[e['r'][0], f(e['r'][1])] if e['r'] else None,
         c=[f(e['c'][0]), f(e['c'][1])]))

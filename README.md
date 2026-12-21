@@ -16,7 +16,7 @@ Tu skies de gauche à droite dans un monde en papier découpé. À chaque arrêt
 
 **Les indispensables** : mots de passe (Bitwarden) · navigateur (Firefox et uBlock Origin) · documents (LibreOffice) · trois copies de tes fichiers. Tu peux t'arrêter là, c'est déjà gagné.
 
-**Quand tu veux** : double authentification · adieu Gmail · téléphone · ordi · argent · fichiers.
+**Quand tu veux** : adieu Gmail · double authentification · téléphone · argent · ordi · fichiers.
 
 Au chalet, tu choisis un geste et un créneau, et le jeu te prépare un rappel pour ton agenda. Et si tu te sens un peu nerd, cherche l'entrée de la grotte.
 

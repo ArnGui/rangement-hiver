@@ -1073,6 +1073,22 @@ kbd {
 .savoir p {
   margin: 0 0 10px;
 }
+/* Plusieurs cas possibles (Proton, Google, autre) : des boutons, chacun ouvre son mode d'emploi */
+.cas {
+  display: grid;
+  gap: 8px;
+}
+.corps .cas .savoir {
+  border: 2px solid var(--v);
+  border-radius: 12px;
+  padding: 0 14px;
+}
+.corps .cas .savoir summary {
+  color: var(--v);
+}
+.corps .cas .savoir p {
+  font-size: 16px;
+}
 /* La ville et le chalet : ce qui est fait, ce qui reste */
 .bilan {
   display: grid;

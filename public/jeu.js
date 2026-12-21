@@ -310,9 +310,10 @@ const aGagne = nom => !!etat.l[nom];
 // plus bas, une fois le décor construit ; d'ici là, elle ne fait rien.
 let equiper = () => {};
 
-// La ville des géants : une halte spéciale, entre la 3e et la 4e étape.
+// La ville des géants : une halte spéciale, entre la 4e et la 5e étape,
+// juste avant « Adieu Gmail », qui se passe aussi en ville.
 // Son numéro (50) sert seulement à la distinguer des vraies étapes.
-const X_GEANTS = X_DEPART + 3 * ECART_ETAPES - 10;
+const X_GEANTS = X_DEPART + 4 * ECART_ETAPES - 10;
 const HALTE_GEANTS = 50;
 
 const X_PANNEAU = X_GEANTS - 5.6;  // le panneau à l'entrée de la ville
@@ -325,7 +326,7 @@ const LIEUX = ['La forêt', 'Le lac gelé', 'La ville des géants', 'Le village 
 
 // Entre deux étapes, la piste fait des bosses. Pour chaque intervalle :
 // [nombre de bosses, hauteur des bosses]. La liste se répète après 15.
-const bosses = [[1,.55],[2,.42],[1,.4],[2,.5],[3,.32],[1,.9],[2,.55],[1,.6],[2,.5],[3,.36],[1,.85],[2,.5],[1,.7],[2,.45],[1,.5]];
+const bosses = [[1,.55],[2,.42],[1,.8],[1,.4],[3,.32],[1,.9],[2,.55],[1,.6],[2,.5],[3,.36],[1,.85],[2,.5],[1,.7],[2,.45],[1,.5]];
 
 // Hauteur du sol à la position x. C'est la fonction la plus utilisée du
 // jeu : le décor, la chouette et la caméra s'y posent.
@@ -336,9 +337,9 @@ function sol(x) {
   const position = (x - X_DEPART) / ECART_ETAPES;  // 2,5 = à mi-chemin entre les étapes 2 et 3
   const i = Math.floor(position);                   // l'étape juste avant
   const t = (position - i);                         // la part du chemin déjà faite, de 0 à 1
-  // Près des étapes, le sol reste plat. Avant la 4e, il l'est plus tôt : la ville
+  // Près des étapes, le sol reste plat. Avant la 5e, il l'est plus tôt : la ville
   // des géants s'y arrête aussi, et dans une pente la chouette glisserait pendant la lecture.
-  const debutBosses = .21, finBosses = i === 2 ? .52 : .8;
+  const debutBosses = .21, finBosses = i === 3 ? .52 : .8;
   const palier = j => -1.7 * j;                     // hauteur du plat de l'étape j : chaque étape est un peu plus bas
 
   if (i < 0) return 1.2 * doux(borne(1 - (x - 9) / 9, 0, 1));  // le petit départ, avant la première étape
@@ -399,7 +400,7 @@ function majPiste() {
   // Un cube par étape : couleur vive si bouclée, pâle si commencée, blanc sinon.
   // Puis les flèches précédente / suivante, avec le nom de l'endroit au milieu.
   $('piste').innerHTML=`<div class="cubes">${ETAPES.map((e,i)=>`<button data-i="${i}" class="${etapeIci===i?'ici':''}" aria-label="Aller à : ${e.t}${etapeBouclee(i)?' (terminée)':''}" title="${e.t}">${cubeEtape(etapeBouclee(i)?CHAPITRES[chapitreDe(i)][1]:nbGestesFaits(i)?CHAPITRES[chapitreDe(i)][2]:'#fff',numero(i))}</button>`).join('')}</div>
-  <div class="pas"><button data-i="${etapeIci-1}" aria-label="Étape précédente" ${horsEtape||!etapeIci?'disabled':''}>${fleche('M15 5l-7 7 7 7')}</button><button data-liste>${horsEtape?'Départ':etapeIci===NB_ETAPES?'Arrivée':estSecrete(etapeIci)?nomEtape(etapeIci):`Étape ${etapeIci+1} sur ${NB_PRINCIPALES}`} ${fleche('M5 15l7-7 7 7')}</button><button data-i="${horsEtape?0:etapeIci+1}" aria-label="Étape suivante" ${etapeIci===NB_ETAPES?'disabled':''}>${fleche('M9 5l7 7-7 7')}</button></div>`;
+  <div class="pas"><button data-i="${Math.ceil(etapeIci)-1}" aria-label="Étape précédente" ${horsEtape||!etapeIci?'disabled':''}>${fleche('M15 5l-7 7 7 7')}</button><button data-liste>${horsEtape?'Départ':etapeIci===NB_ETAPES?'Arrivée':etapeIci===3.5?'La ville':estSecrete(etapeIci)?nomEtape(etapeIci):`Étape ${etapeIci+1} sur ${NB_PRINCIPALES}`} ${fleche('M5 15l7-7 7 7')}</button><button data-i="${horsEtape?0:Math.floor(etapeIci)+1}" aria-label="Étape suivante" ${etapeIci===NB_ETAPES?'disabled':''}>${fleche('M9 5l7 7-7 7')}</button></div>`;
 
   // Les compteurs du haut : gestes faits, flocons à dépenser, pubs renversées
   $('nG').textContent = Object.values(etat.c).filter(Boolean).length;
@@ -484,7 +485,7 @@ function renduEtape(i, sansAnimation) {
   if (k === ECHAUFFEMENT) geste = `<div class="geste echauf">${dessin('oeuf')}<div><small>Échauffement, 2 minutes</small><h3>${TEXTE_ECHAUFFEMENT[0]}</h3><p>${TEXTE_ECHAUFFEMENT[1]}</p></div></div>`;
   else if (k) {
     const [phrase, b, plus] = etape.g[j];
-    geste = `<div class="geste"><small>Geste ${j+1} sur ${etape.d.length}</small><h3>${etape.d[j]}</h3><p>${phrase}</p>${b?lienOfficiel(k, [b[0], b[2]]):''}${plus?pli(plus[0], `<p>${plus[1]}</p>${plus[2]?lienOfficiel('', [plus[2][0], plus[2][2]]):''}`):''}</div>`;
+    geste = `<div class="geste"><small>Geste ${j+1} sur ${etape.d.length}</small><h3>${etape.d[j]}</h3><p>${phrase}</p>${b?lienOfficiel(k, [b[0], b[2]]):''}${plus?`<div class="${plus.length>1?'cas':''}">${plus.map(([titre, texte, boutons]) => pli(titre, `<p>${texte}</p>${boutons.map(q => lienOfficiel('', [q[0], q[2]])).join('')}`)).join('')}</div>`:''}</div>`;
   } else geste = i === 3 ?
     '<div class="geste"><h3>Tu as fait l’essentiel.</h3><p>Tu peux t’arrêter là, et être fier. Ou continuer, un soir où il neige.</p></div>' :
     '<div class="geste"><h3>C’est bouclé.</h3><p>La chouette est fière. Elle ne le dira pas.</p></div>';
@@ -504,10 +505,10 @@ function renduEtape(i, sansAnimation) {
 // pas entièrement open source.
 function geants() {
   const puces = liste => `<ul>${liste.map(([service, remplacant]) => `<li>${service} : ${remplacant.includes('†')?remplacant:`<b>${remplacant}</b>`}</li>`).join('')}</ul>`;
-  const lignes = [['Mots de passe de Chrome', 'Bitwarden', '0d1'], ['Chrome', 'Firefox et uBlock Origin', '1d2'], ['Word, Excel, Google Docs', 'LibreOffice', '2d0'], ['Gmail', 'Proton Mail', '5d0']];
+  const lignes = [['Mots de passe de Chrome', 'Bitwarden', '0d1'], ['Chrome', 'Firefox et uBlock Origin', '1d2'], ['Word, Excel, Google Docs', 'LibreOffice', '2d0'], ['Gmail', 'Proton Mail', '4d0']];
   const vaincus = lignes.slice(0, 3).filter(l => estFait(l[2])).length;
   $('carte').innerHTML=`<article style="--pc:#D3D0DD"><header><small><span>La ville des géants</span></small><h2>Quitter les géants</h2><p>Ici, tout est gratuit, et tout te regarde. Tu ne fais que passer.</p></header>
-  <div class="corps">${vaincus===3?'<p class="note">Trois géants de moins. Ils ne t’ont pas vu passer.</p>':''}<div class="bilan">${lignes.map(([service, outil, k]) => `<button data-va="${parseInt(k)}" class="${estFait(k)?'ok':''}"><span>${service}</span><b>${outil}</b><i>${estFait(k)?'Fait ✓':parseInt(k)>3?'Plus loin sur la piste':'Y retourner'}</i></button>`).join('')}</div>
+  <div class="corps">${vaincus===3?'<p class="note">Trois géants de moins. Ils ne t’ont pas vu passer.</p>':''}<div class="bilan">${lignes.map(([service, outil, k]) => `<button data-va="${parseInt(k)}" class="${estFait(k)?'ok':''}"><span>${service}</span><b>${outil}</b><i>${estFait(k)?'Fait ✓':parseInt(k)>3?'C’est la suite':'Y retourner'}</i></button>`).join('')}</div>
   ${pli('C’est qui, les géants ?', '<p>Google, Apple, Meta, Amazon et Microsoft. Ils gardent nos mails, nos photos et nos trajets. Plus tout est chez eux, plus il est dur d’en partir.</p>')}${pli('Tous les remplaçants', `<h3>Ensuite</h3>${puces(GEANTS.b)}<h3>Quand tu veux</h3>${puces(GEANTS.c)}<p>† Gratuit, mais pas entièrement open source.</p>`)}</div>
   <footer><button data-a="fermer">Fermer</button><button class="go" data-a="suite">Traverser la ville →</button></footer></article>`;
 }
@@ -1915,9 +1916,9 @@ function poser(n, x, z, e = 1, o = {}) {
     S.add(tirets);
   }
 
-  // La tranche du sol, côté joueur : une couleur par chapitre
+  // La tranche du sol, côté joueur : une couleur par chapitre (le 2e commence à l'entrée de la ville)
   const tranches = CHAPITRES.filter(c => c[3] < NB_ETAPES);
-  const frontieres = [...tranches.map(c => c[3] ? xEtape(c[3]) - ECART_ETAPES / 2 : -26), LONGUEUR_TOUR - 16, LONGUEUR_TOUR + 34];
+  const frontieres = [...tranches.map((c, n) => n ? xEtape(c[3]) - ECART_ETAPES / 2 - (n === 1 ? 4 : 0) : -26), LONGUEUR_TOUR - 16, LONGUEUR_TOUR + 34];
   for (let c = 0; c < frontieres.length - 1; c++) {
     const P = [], U = [], I = [];
     let i = 0;
@@ -1949,15 +1950,26 @@ murT.repeat.set(27.5, 17.5);
 mur.receiveShadow = true;
 S.add(mur);
 
-// Les huit paysages : la forêt au matin, la ville grise, le village doré,
-// les sommets au crépuscule, la nuit au refuge... BORD donne la position
-// où chacun commence.
-// Sans le niveau secret, la grotte et les sommets n'existent pas : trois
-// bords tombent au même endroit, et on passe du marché au refuge.
-const avant = i => xEtape(i) - ECART_ETAPES / 2;
-const BORD = [avant(1), avant(3) - 4, avant(6), avant(8), ...(secretOuvert ? [avant(10), avant(12), avant(16)] : [avant(10), avant(10), avant(10)]), LONGUEUR_TOUR - 18];
-const rang = x => BORD.filter(b => x >= b).length;  // combien de bords on a déjà passés
-const lieu = x => rang(x) % 8;                       // le paysage à la position x
+// Les paysages, dans l'ordre de la piste : [où il commence, numéro dans LIEUX].
+// Chacun va avec ses étapes : le lac pour glisser sur le web, la grotte de
+// glace pour les copies, la ville pour quitter Gmail, le marché pour
+// l'argent, le village bien rangé pour l'ordi et les fichiers. Pour en déplacer un, changer
+// cette liste suffit, puis lancer verifier.py.
+const avant = i => xEtape(i) - ECART_ETAPES / 2;  // à mi-chemin, juste avant l'étape i
+const PAYSAGES = [
+  [-1e9, 0],              // la forêt          étape 1
+  [avant(1), 1],          // le lac gelé       étapes 2 et 3
+  [avant(3), 5],          // la grotte de glace étape 4 (les copies, au frais : du « cold storage »)
+  [avant(4) - 4, 2],      // la ville          la halte, puis l'étape 5
+  [avant(5), 0],          // la forêt          étapes 6 et 7
+  [avant(7), 4],          // le marché         étape 8
+  [avant(8), 3],          // le village        étapes 9 et 10
+  ...(secretOuvert ? [[avant(10), 5], [avant(12), 6], [avant(16), 7]] : [[avant(10), 7]]),  // la grotte, les sommets, le refuge
+];
+const BORD = [...PAYSAGES.slice(1).map(p => p[0]), LONGUEUR_TOUR - 18];  // après le dernier, le tour suivant recommence
+const rang = x => BORD.filter(b => x >= b).length;                       // combien de bords on a déjà passés
+const paysage = r => PAYSAGES[r % PAYSAGES.length][1];
+const lieu = x => paysage(rang(x));                                      // le paysage à la position x
 // Couleur du ciel et de la lumière dans chaque paysage (on passe de l'une à l'autre en fondu)
 const CIEL = ['#CDEBEA', '#D6E9FB', '#C4C0D0', '#FFE2BF', '#F2B4C4', '#5C9DB4', '#A5B6EA', '#5F68BC'].map(c => new THREE.Color(c));
 const LUM = ['#eaf3ff', '#f2f8ff', '#dedbe8', '#fff0dc', '#ffe4e2', '#c8e6f2', '#dfe3ff', '#c9cdfb'].map(c => new THREE.Color(c));
@@ -2052,15 +2064,15 @@ for (const x of [...(secretOuvert ? [xEtape(16) - 6, xEtape(16) + 7] : []), X_AR
 
   // Les personnages et décors placés à la main
   poser('renard', 14.5, -1.4, .72); poser('renne', xEtape(1) - 8, -1.5, .85); poser('peche', xEtape(1) + 8.5, -2.9, 1.0); poser('peche', xEtape(2) + 7, -3.2, .85); poser('renard', xEtape(2) - 8, -1.4, .7);
-  poser('affiche1', xEtape(3) + 9, -2.6, 1.05); poser('affiche2', xEtape(4) + 9.5, -2.6, 1.05); poser('affiche1', xEtape(5) - 8, -3, .95);
-  poser('eglise', xEtape(7) + 9, -4.3, 1.15); poser('lampions', xEtape(6) + 8.5, -1.6, 1.0); poser('lampions', xEtape(8) + 8.5, -1.5, 1.0); poser('lampions', xEtape(8) - 8.5, -1.5, 1.0); poser('noel', xEtape(9) - 10, -2.9, 1.0); poser('neige', xEtape(9) - 6.6, -1.5, .95); poser('noel', xEtape(9) + 8, -3.1, .8);
+  poser('affiche2', xEtape(4) + 9.5, -2.6, 1.05); poser('renne', xEtape(6) - 8, -1.5, .85); poser('renard', xEtape(6) + 8.5, -1.4, .7);
+  poser('eglise', xEtape(8) + 9, -4.3, 1.15); poser('lampions', xEtape(7) + 8.5, -1.5, 1.0); poser('lampions', xEtape(7) - 8.5, -1.5, 1.0); poser('noel', xEtape(7) - 11, -2.9, 1.0); poser('neige', xEtape(7) - 6.4, -1.5, .95); poser('lampions', xEtape(9) - 8.5, -1.6, 1.0); poser('noel', xEtape(9) + 8, -3.1, .8);
   if (secretOuvert) { poser('renne', xEtape(13) + 9, -1.6, .8); poser('chalet', xEtape(14) + 9.5, -3.2, .8); }
   poser('renard', X_ARRIVEE - 7, -1.4, .7);
 }
 
 // Les grandes roues du marché (un pied fixe et une roue qui tourne) et le petit train
 const roues = [];
-for (const [x, e] of [[xEtape(8) + 4.6, 1.15], [xEtape(9) + 12.2, 1]]) {
+for (const [x, e] of [[xEtape(7) + 4.6, 1.15]]) {
   poser('pied', x, -4.75, e * 1.05, { fige: 1, y: -.1 });
   const m = plan('roue', e);
   m.geometry = m.geometry.clone();
@@ -2070,11 +2082,11 @@ for (const [x, e] of [[xEtape(8) + 4.6, 1.15], [xEtape(9) + 12.2, 1]]) {
   roues.push({ m, x });
 }
 // Le train fait l'aller-retour entre a et b
-const trains = [xEtape(6) - ECART_ETAPES / 2 + 3].map(a => {
+const trains = [avant(8) + 3].map(a => {
   const m = plan('train', .62);
   m.geometry = m.geometry.clone();
   S.add(m);
-  return { m, a, b: xEtape(8) - ECART_ETAPES / 2 - 1, x: a };
+  return { m, a, b: avant(10) - 1, x: a };
 });
 // Le chalet du départ, celui de l'arrivée, et le chocolat chaud
 poser('chalet', 1.2, -2.6, .95); poser('chalet', X_ARRIVEE + 3.6, -2.2, 1.18); poser('tasse', X_ARRIVEE + .9, -.95, 1.0, { raide: 70 });
@@ -2133,7 +2145,7 @@ pancarte = i => {
 CHAPITRES.forEach(([nom, , , i], c) => {
   if (i >= NB_ETAPES) return;
   ART['ch' + c] = { w: 430, h: 300, t: [[nom.toUpperCase(), 215, 68, Math.min(52, Math.round(620 / nom.length)), 'M', '#33162B', 'center'], [LIEUX[lieu(xEtape(i))], 215, 103, 26, 'N', '#33162B', 'center']], s: `<g stroke="#D9305F" stroke-width="5" stroke-linejoin="round"><path d="M60 110h24v184H60zM346 110h24v184h-24z" fill="#F5AE82"/><rect x="10" y="14" width="410" height="106" rx="14" fill="${CHAPITRES[c][1]}"/></g>` };
-  poser('ch' + c, xEtape(i) - 8.6, -1.7, 1.05, { s: 9 });
+  poser('ch' + c, xEtape(i) - (c === 1 ? 6.4 : 8.6), -1.7, 1.05, { s: 9 });
 });
 // Le panneau à l'entrée de la ville
 ART.fuck = { w: 430, h: 300, t: [['FUCK LES GÉANTS', 215, 64, 38, 'M', '#33162B', 'center'], ['du Net', 215, 103, 30, 'N', '#33162B', 'center']], s: `<g stroke="#D9305F" stroke-width="5" stroke-linejoin="round"><path d="M60 110h24v184H60zM346 110h24v184h-24z" fill="#F5AE82"/><rect x="10" y="14" width="410" height="106" rx="14" fill="#FBEE86"/></g>` };
@@ -2745,7 +2757,8 @@ function pas(dt) {
     lieuActuel = lx;
     jouerAir(lx);
   }
-  if (i !== etapeIci) { etapeIci = i; if (partieLancee) majPiste(); }
+  const ici = id === HALTE_GEANTS ? 3.5 : i;  // 3,5 : en ville, entre la 4e et la 5e étape
+  if (ici !== etapeIci) { etapeIci = ici; if (partieLancee) majPiste(); }
 }
 
 // La qualité qui s'adapte à la machine
@@ -2979,8 +2992,8 @@ function avancer(dt, muet) {
     const q = cx + 2;
     let l = rang(q - 7), m = rang(q + 7), t = 0;
     if (l !== m) t = doux((q - (BORD[l] - 7)) / 14);
-    l %= 8;
-    m %= 8;
+    l = paysage(l);
+    m = paysage(m);
     teinte.copy(CIEL[l]).lerp(CIEL[m], t);
     mur.material.color.copy(teinte);
     S.background.copy(teinte);
@@ -3015,7 +3028,7 @@ $('jeu').addEventListener('webglcontextlost', e => e.preventDefault());
 $('jeu').addEventListener('webglcontextrestored', () => { sauvegarder(); location.reload(); });
 
 // Une porte d'entrée pour les scripts de test (jeu/e5.py, e7.py...)
-window.__jeu = { GL, S, niv: () => [niveau, GL.getPixelRatio(), fige], mesurer, avancer, L: LONGUEUR_TOUR, sol, get x() { return x; }, T: touches, aller, poser: v0 => { x = v0; y = sol(x); cx = x; cy = y; }, v: () => v };
+window.__jeu = { GL, S, niv: () => [niveau, GL.getPixelRatio(), fige], mesurer, avancer, L: LONGUEUR_TOUR, lieu: x => LIEUX[lieu(x)], X_GEANTS, sol, get x() { return x; }, T: touches, aller, poser: v0 => { x = v0; y = sol(x); cx = x; cy = y; }, v: () => v };
 
 // Fabriquer les découpes : d'abord celles à moins de 36 m de la chouette
 // (on attend qu'elles soient prêtes pour lancer le jeu), puis les autres,
