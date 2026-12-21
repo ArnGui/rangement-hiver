@@ -50,7 +50,7 @@ dict(t="Ton navigateur", p="Moins de pubs, moins de pistage, en dix minutes.", u
  c=("Tu vas continuer à fermer des pop-ups à la main. Courageux.", "Firefox s'ouvre bien quand tu cliques sur un lien ?")),
 
 dict(t="Tes documents", p="Écrire, compter, présenter. Sans abonnement.", u="15 min", a="s15", x=None,
- g=[("Installe LibreOffice", "Comme Word et Excel, mais gratuit et sans compte. Le don est facultatif.", ("Télécharger LibreOffice", "LibreOffice", "https://fr.libreoffice.org/download/telecharger-libreoffice/"), None),
+ g=[("Installe LibreOffice", "Comme Word et Excel, mais gratuit et sans compte. Le don est facultatif.", ("Télécharger LibreOffice", "LibreOffice", "https://www.libreoffice.org/download/"), None),
     ("Ouvre un vrai document", "Prends un de tes fichiers Word ou Excel, et ouvre-le avec.", None, None),
     ("Enregistre-le en .docx", "Comme ça, tout le monde pourra l'ouvrir.", None, None)],
  k=[(0, "Pourquoi pas Word ?", "Word marche très bien aussi. Mais il est souvent vendu par abonnement, et il appartient à Microsoft. Pour une lettre, un CV ou un budget, LibreOffice suffit."),
