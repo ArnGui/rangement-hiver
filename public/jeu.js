@@ -1065,17 +1065,12 @@ function prendreRdv(k, t, agenda) {
   const e = encodeURIComponent, fin = t + 18e5;
   const google = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${e(titre)}&dates=${enUtc(t)}/${enUtc(fin)}&details=${e(texte)}`;
   const outlook = `https://outlook.live.com/calendar/0/deeplink/compose?path=%2Fcalendar%2Faction%2Fcompose&rru=addevent&subject=${e(titre)}&startdt=${e(new Date(t).toISOString())}&enddt=${e(new Date(fin).toISOString())}&body=${e(texte)}`;
-  // Android : l'agenda du téléphone s'ouvre, prêt à enregistrer (sinon, Google Agenda en ligne)
-  if (/Android/i.test(navigator.userAgent)) {
-    location.href = `intent:#Intent;action=android.intent.action.INSERT;type=vnd.android.cursor.dir/event;S.title=${e(titre)};S.description=${e(texte)};l.beginTime=${t};l.endTime=${fin};S.browser_fallback_url=${e(google)};end`;
-    return;
-  }
-  // iPhone et iPad : le fichier s'ouvre directement dans Calendrier
-  if (/iPhone|iPad|iPod/.test(navigator.userAgent) || navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent)) return telecharger();
-  // Ordinateur : on demande lequel
+  // On demande lequel, sur tous les appareils. (L'ouverture directe de l'agenda
+  // d'un téléphone Android depuis une page web est bloquée par les navigateurs.)
+  const iphone = /iPhone|iPad|iPod/.test(navigator.userAgent) || navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent);
   const fenetre = $('berceau');
   if (fenetre.open) return telecharger();
-  fenetre.innerHTML = `<form method="dialog"><h2>Dans quel agenda\u00a0?</h2><p>Le rendez-vous est prêt, il reste à cliquer sur Enregistrer.</p><div class="choix col"><a class="go" href="${google}" target="_blank" rel="noopener">Google Agenda</a><a href="${outlook}" target="_blank" rel="noopener">Outlook</a><button value="ics">Un autre (fichier .ics)</button><button value="">Annuler</button></div></form>`;
+  fenetre.innerHTML = `<form method="dialog"><h2>Dans quel agenda\u00a0?</h2><p>Le rendez-vous est prêt, il reste à cliquer sur Enregistrer.</p><div class="choix col"><a class="go" href="${google}" target="_blank" rel="noopener">Google Agenda</a><a href="${outlook}" target="_blank" rel="noopener">Outlook</a><button value="ics">${iphone?'Calendrier de l’iPhone':'Un autre agenda (fichier)'}</button><button value="">Annuler</button></div></form>`;
   fenetre.onclose = () => { if (fenetre.returnValue === 'ics') telecharger(); fenetre.innerHTML = ''; fenetre.returnValue = ''; $('jeu').focus({preventScroll:true}); };
   fenetre.querySelectorAll('a').forEach(a => a.onclick = () => setTimeout(() => fenetre.close(), 50));
   fenetre.showModal();

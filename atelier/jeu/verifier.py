@@ -277,6 +277,13 @@ def plus_tard(nav):
     with g.expect_download():
         g.click('#berceau button[value=ics]')
     assert partie(g)['rdv']['k'] == '1d0'
+    # Sur un téléphone Android aussi, on choisit son agenda dans la même fenêtre
+    t = ouvrir(nav, 'android', viewport={'width': 390, 'height': 800}, is_mobile=True, has_touch=True, user_agent='Mozilla/5.0 (Android 15; Mobile; rv:146.0) Gecko/146.0 Firefox/146.0')
+    t.click('#jouer'); aller(t, 2); t.click('[data-a=plustard]'); t.click('#hibou [data-r="0"]')
+    t.click('#hibou [data-q] >> nth=0')
+    t.evaluate("document.getElementById('berceau').show()")  # les tests neutralisent showModal
+    assert t.is_visible('#berceau') and t.locator('#berceau a').count() == 2, 'pas de choix d’agenda sur Android'
+    t.context.close()
     # Répondre non au serment défait le dernier geste
     aller(g, 2)
     for _ in range(3):
