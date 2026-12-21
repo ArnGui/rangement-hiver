@@ -366,7 +366,12 @@ kbd {
   flex: none;
 }
 #oeufs.hop {
-  animation: pop 0.5s cubic-bezier(0.2, 1.8, 0.4, 1);
+  animation: oeuf 0.5s cubic-bezier(0.2, 1.8, 0.4, 1);
+}
+@keyframes oeuf {
+  from {
+    transform: scale(1.6) rotate(-12deg);
+  }
 }
 #oeufs[hidden] {
   display: none;
