@@ -310,7 +310,7 @@ const ICONE_FLOCON = '<svg class="floc" viewBox="0 0 24 24" aria-hidden="true" s
 const estFait = k => !!etat.c[k];
 
 // Combien de sortes de surprises se cachent dans le décor (voir SURPRISES)
-const NB_SURPRISES = 20;
+const NB_SURPRISES = 21;
 const nbSurprises = () => Object.keys(etat.eg).length;
 const compteurOuvert = () => nbSurprises() > 2;  // le compteur reste secret jusqu'à la troisième trouvée
 
@@ -2259,6 +2259,7 @@ poser('chalet', 1.2, -2.6, .95);
 // L'arrivée : une arche, un grand chalet, une tasse, un sapin décoré...
 poser('arche', X_CHALET - 5, -1.9, .95, { s: 14 }); poser('chalet', X_CHALET + 3.4, -3, 1.6, { s: 14 }); poser('tasse', X_CHALET + 1.1, -.95, 1.0, { raide: 70 }); poser('noel', X_CHALET + 7.6, -2.4, .85);
 // ...et, juste à droite, l'entrée de la grotte. Le pilier passe devant la chouette : elle entre vraiment.
+poser('croco', X_GROTTE - .7, -1.5, .7);  // Croco fait la sieste devant la grotte
 poser('entree', X_GROTTE + 1, -2.3, 1, { fige: 1, y: -.2 }); poser('pilier', X_GROTTE + 3.4, 2, .95, { fige: 1, y: -1.2 });
 
 // Les télécabines (une tous les 17 m) et leur câble rouge
@@ -2655,6 +2656,12 @@ const SURPRISES = {
     glissando(520, 880, .16, 0, .14); glissando(880, 430, .34, .15, .14);  // miaou
     jeter(X, H, -1, 10, ['#E5446D', '#F7C3D0'], 3);
     return 'This is Casper !';
+  },
+  croco: (o, X, H) => {
+    secouer(o);
+    glissando(190, 90, .3, 0, .14); blip(700, .04, .34); blip(620, .04, .42);  // un grognement, puis clac clac
+    jeter(X, H, -1, 10, ['#8FA65A', '#F3E6CC'], 3);
+    return 'C’est Croco !';
   },
   sapin: (o, X, H) => {
     secouer(o);
