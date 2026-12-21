@@ -68,6 +68,8 @@ def parcours(nav, nom, **k):
     assert g.evaluate("getComputedStyle(document.getElementById('vest')).visibility") == 'hidden'
     aller(g, 0)
     photo(g, 'echauffement')
+    # Les bâtons se tiennent par le haut : ils pendent vers le sol, ils ne se dressent pas en l'air
+    assert g.evaluate("()=>__jeu.batons.every(b=>{b.geometry.computeBoundingBox();const q=b.geometry.boundingBox;return -q.min.y>q.max.y*2})"), 'bâtons en l’air'
     assert '2 min' in g.inner_text('#carte header') and '20 min' not in g.inner_text('#carte header')
     g.click('[data-a=passer]')   # l'échauffement se passe, puis revient à la fin
     assert g.inner_text('.geste h3') == 'Installe Bitwarden'

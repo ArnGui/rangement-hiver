@@ -1859,7 +1859,6 @@ const plan = (n, e = 1) => {
   const m = new THREE.Mesh(forme, o.m);
   m.castShadow = m.receiveShadow = true;
   m.userData.h = o.h * e;
-  m.userData.n = n;  // le nom du dessin, pour les tests
   return m;
 };
 
@@ -3093,7 +3092,7 @@ $('jeu').addEventListener('webglcontextlost', e => e.preventDefault());
 $('jeu').addEventListener('webglcontextrestored', () => { sauvegarder(); location.reload(); });
 
 // Une porte d'entrée pour les scripts de test (jeu/e5.py, e7.py...)
-window.__jeu = { GL, S, niv: () => [niveau, GL.getPixelRatio(), fige], mesurer, avancer, places, L: LONGUEUR_TOUR, airs: () => LIEUX.every((_, l) => AIRS[PAR_LIEU[l]] && CIEL[l] && LUM[l]), lieu: x => LIEUX[lieu(x)], X_GEANTS, sol, get x() { return x; }, T: touches, aller, poser: v0 => { x = v0; y = sol(x); cx = x; cy = y; }, v: () => v };
+window.__jeu = { GL, S, niv: () => [niveau, GL.getPixelRatio(), fige], mesurer, avancer, places, batons: [bA, bB], L: LONGUEUR_TOUR, airs: () => LIEUX.every((_, l) => AIRS[PAR_LIEU[l]] && CIEL[l] && LUM[l]), lieu: x => LIEUX[lieu(x)], X_GEANTS, sol, get x() { return x; }, T: touches, aller, poser: v0 => { x = v0; y = sol(x); cx = x; cy = y; }, v: () => v };
 
 // Fabriquer les découpes : d'abord celles à moins de 36 m de la chouette
 // (on attend qu'elles soient prêtes pour lancer le jeu), puis les autres,
