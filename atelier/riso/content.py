@@ -1,4 +1,11 @@
+"""L'ancienne version des textes du guide. Une partie sert encore.
+
+iso/content.py y prend TOOLS, AUTO, ROUT, PROJ, NAMES, KEEP et SRC (les
+sources du guide et du jeu). Le reste (ST et TREE, les pages de l'ancienne
+version) n'est plus utilisé, mais on le garde comme mémoire.
+"""
 import re
+# Des raccourcis pour décrire l'ancienne mise en page : paragraphe, titre, colonnes, brut, note
 P=lambda t:('p',t); H=lambda t:('h',t); C=lambda *a:('c',a); R=lambda t:('raw',t); N=lambda t:('n',t)
 ST=[
 ("L'essentiel",[[

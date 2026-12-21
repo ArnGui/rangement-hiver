@@ -1,3 +1,15 @@
+"""Les textes du guide : les 14 étapes, et quelques listes communes.
+
+C'est ici qu'on corrige un texte du guide (et donc du jeu, qui les reprend
+via jeu/data.py). Petites conventions d'écriture :
+  *texte*   en gras, pour les noms d'outils
+  †         outil gratuit mais pas entièrement open source
+  <sup>3</sup>  appel de la source n° 3 (voir SRC)
+Les gestes « D'abord » de chaque étape sont corrigés par c2.py, qui a le dernier mot.
+"""
+# Chaque étape :
+#   (titre, promesse, effort de 1 à 3, il te faut, [gestes « D'abord »],
+#    [sections (lettre, titre, [gestes]) ou un mot-clé pour un contenu spécial], à savoir)
 # titre, promesse, effort(1-3), il te faut, d'abord[], sections[(lettre,titre,items ou brut)]
 E=[
 ("L'ESSENTIEL","Tes comptes sont fermés à clé, et tes fichiers existent en double.",2,"téléphone, papier, stylo, disque externe",[
@@ -106,10 +118,14 @@ E=[
 ("B","Site et nom de domaine",["Double authentification et renouvellement automatique chez le vendeur du domaine","Vérifier que le domaine est à ton nom, et verrouillé","WordPress : tout mettre à jour, supprimer l'inutilisé","Un seul compte administrateur, et une sauvegarde hors du serveur"]),
 ("C","Fichiers de travail",["Avoir deux copies vérifiées avant d'effacer un original","Séparer disque de travail et disque d'archive","Mettre une date d'expiration sur les liens de livraison","Vérifier les licences : « gratuit » veut parfois dire « usage personnel »"])],""),
 ]
+# Les sections de l'étape « Trier l'existant » et de l'étape « Papiers et photos »
 TRI=[("A","Alléger",["Repérer les plus gros dossiers avec WizTree† (Mac : *GrandPerspective*)","Supprimer installeurs et exports en double","Chercher les doublons avec *Czkawka*, et relire la liste avant de supprimer","Trier le reste par type, puis par date","Attendre 30 jours avant de vider la corbeille"]),
 ("B","Disques, clés et nuages",["Les numéroter, et tenir une liste : numéro, contenu, date","Récupérer tes fichiers chez Google (takeout.google.com), OneDrive et Dropbox","Supprimer les vieux liens de partage publics","Chiffrer les disques qui voyagent avec *VeraCrypt*","Chiffrer puis réinitialiser un appareil avant de le donner"])]
 PAP=[("A","Papiers",["Télécharger les documents des espaces clients : paie, impôts, relevés","Garder les originaux des actes, diplômes et documents notariés","Broyer ceux dont la durée est passée","Noter dans l'agenda l'expiration de la carte d'identité et du passeport"]),
 ("B","Photos",["Récupérer celles de Google Photos (takeout.google.com) ou d'iCloud","Un dossier par année, puis un par événement : 2027-02_Neige-Aubrac","Installer *digiKam* pour trier et repérer les doublons","Garder une photo par scène, pas la rafale","Imprimer les 50 préférées de l'année"])]
+# Quelques listes viennent de l'ancienne version du guide (riso/content.py), toujours utilisée :
+# TOOLS outils, AUTO automatisations, ROUT la routine, PROJ le squelette de projet,
+# NAMES exemples de noms de fichiers, KEEP durées de conservation, SRC les sources.
 import importlib.util,pathlib
 sp=importlib.util.spec_from_file_location('old',pathlib.Path(__file__).resolve().parents[1]/'riso/content.py'); old=importlib.util.module_from_spec(sp); sp.loader.exec_module(old)
 TOOLS,AUTO,ROUT,PROJ,NAMES,KEEP,SRC=old.TOOLS,old.AUTO,old.ROUT,old.PROJ,old.NAMES,old.KEEP,old.SRC

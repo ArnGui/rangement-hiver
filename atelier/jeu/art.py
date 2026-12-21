@@ -1,17 +1,89 @@
-import sys,json,re,pathlib; sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[1]/'iso'))
+"""Fabrique les dessins du jeu (site/art.js) : des découpes de papier en SVG.
+
+Usage, depuis le dossier jeu/ :
+    python3 art.py
+
+Chaque dessin est un petit morceau de SVG (le format des images vectorielles
+du web), construit à partir de formes simples : rectangles, cercles,
+ellipses et tracés libres. Le jeu les transforme ensuite en découpes de
+papier avec un liseré blanc (voir decoupe() dans jeu.js).
+
+Le script produit aussi deux fichiers pour vérifier d'un coup d'œil :
+art.html (tous les dessins sur une page) et sa capture art.png.
+Ne pas modifier site/art.js à la main : il serait écrasé.
+
+Les coordonnées sont en pixels du dessin : x vers la droite, y vers le bas
+(c'est la convention du SVG), et le point (0, 0) en haut à gauche.
+"""
+import sys
+import json
+import re
+import pathlib
+
+# Les couleurs et quelques outils sont partagés avec le guide (iso/iso.py)
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / 'iso'))
 from iso import *
 from iso import I as Iso
-S=f'stroke="{L}" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"'
-A={}
-def r(x,y,w,h,f=W,q=9,s=S): return f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{q}" fill="{f}" {s}/>'
-def c(x,y,q,f=W,s=S): return f'<circle cx="{x}" cy="{y}" r="{q}" fill="{f}" {s}/>'
-def e(x,y,a,b,f=W,s=S): return f'<ellipse cx="{x}" cy="{y}" rx="{a}" ry="{b}" fill="{f}" {s}/>'
-def p(d,f='none',s=S): return f'<path d="{d}" {s}/>' if 'fill=' in s else f'<path d="{d}" fill="{f}" {s}/>'
-def sh(d): return f'<path d="{d}" fill="#33162B" opacity=".10"/>'
-def face(x,y,k=1): return f'<ellipse cx="{x-22*k}" cy="{y}" rx="{5.5*k}" ry="{8.5*k}" fill="{K}"/><ellipse cx="{x+22*k}" cy="{y}" rx="{5.5*k}" ry="{8.5*k}" fill="{K}"/><path d="M{x-15*k} {y+15*k}Q{x} {y+31*k} {x+15*k} {y+15*k}" fill="none" stroke="{K}" stroke-width="{5*k}" stroke-linecap="round"/><ellipse cx="{x-38*k}" cy="{y+15*k}" rx="{8*k}" ry="{5*k}" fill="{PR}"/><ellipse cx="{x+38*k}" cy="{y+15*k}" rx="{8*k}" ry="{5*k}" fill="{PR}"/>'
-def add(n,w,h,body,t=()): A[n]=dict(w=w,h=h,s=body,t=[list(x) for x in t])
-TX=lambda t,x,y,s,f='M',col=K,a='center':(t,x,y,s,f,col,a)
-# sapins
+
+# Le trait standard : rouge (L), épais de 5, aux angles et bouts arrondis
+S = f'stroke="{L}" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"'
+
+# Tous les dessins, par nom : A['fir1'] = {w: largeur, h: hauteur, s: le SVG, t: les textes}
+A = {}
+
+
+# ---------- Les formes de base ----------
+# Chacune renvoie un bout de SVG. f : la couleur de remplissage, s : le trait.
+
+def r(x, y, w, h, f=W, q=9, s=S):
+    """Un rectangle aux coins arrondis (q : le rayon des coins)."""
+    return f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{q}" fill="{f}" {s}/>'
+
+
+def c(x, y, q, f=W, s=S):
+    """Un cercle de centre (x, y) et de rayon q."""
+    return f'<circle cx="{x}" cy="{y}" r="{q}" fill="{f}" {s}/>'
+
+
+def e(x, y, a, b, f=W, s=S):
+    """Une ellipse de centre (x, y), de demi-largeur a et de demi-hauteur b."""
+    return f'<ellipse cx="{x}" cy="{y}" rx="{a}" ry="{b}" fill="{f}" {s}/>'
+
+
+def p(d, f='none', s=S):
+    """Un tracé libre. d suit le langage des chemins SVG : M aller à,
+    L ligne, H horizontale, V verticale, Q courbe, Z fermer la forme.
+    Si le trait s contient déjà un remplissage, on n'en ajoute pas."""
+    return f'<path d="{d}" {s}/>' if 'fill=' in s else f'<path d="{d}" fill="{f}" {s}/>'
+
+
+def sh(d):
+    """Une ombre : le tracé d, en prune très transparent."""
+    return f'<path d="{d}" fill="#33162B" opacity=".10"/>'
+
+
+def face(x, y, k=1):
+    """Un visage souriant centré en (x, y), à l'échelle k : deux yeux, un sourire, deux joues roses."""
+    return f'<ellipse cx="{x-22*k}" cy="{y}" rx="{5.5*k}" ry="{8.5*k}" fill="{K}"/><ellipse cx="{x+22*k}" cy="{y}" rx="{5.5*k}" ry="{8.5*k}" fill="{K}"/><path d="M{x-15*k} {y+15*k}Q{x} {y+31*k} {x+15*k} {y+15*k}" fill="none" stroke="{K}" stroke-width="{5*k}" stroke-linecap="round"/><ellipse cx="{x-38*k}" cy="{y+15*k}" rx="{8*k}" ry="{5*k}" fill="{PR}"/><ellipse cx="{x+38*k}" cy="{y+15*k}" rx="{8*k}" ry="{5*k}" fill="{PR}"/>'
+
+
+def add(n, w, h, body, t=()):
+    """Range le dessin n (largeur w, hauteur h, contenu SVG body) dans A.
+    t : des textes à écrire par-dessus, avec les polices du jeu (voir TX)."""
+    A[n] = dict(w=w, h=h, s=body, t=[list(x) for x in t])
+
+
+# Un texte posé sur un dessin : (texte, x, y, taille, police, couleur, alignement).
+# Police M (titres) ou N (texte courant).
+TX = lambda t, x, y, s, f='M', col=K, a='center': (t, x, y, s, f, col, a)
+
+
+# ---------- Les dessins ----------
+# Chaque ligne add(...) ci-dessous fabrique un dessin. Les nombres sont des
+# coordonnées : pour modifier un dessin, le plus simple est de changer une
+# couleur, puis de relancer le script et de regarder art.png.
+
+# Les sapins : un tronc, puis plusieurs étages de branches enneigées
 def fir(n,w,h,f,tiers):
     b=r(w/2-13,h-44,26,40,O,3); H=(h-40)/tiers
     for i in range(tiers):
@@ -26,13 +98,15 @@ add('soleil',230,230,''.join(f'<g transform="rotate({i*36} 115 115)">{p("M103 40
 add('cabine',150,190,p('M75 6V52')+r(12,52,126,120,R,20)+r(26,70,44,48,PB,8)+r(80,70,44,48,PB,8)+p('M12 134H138'))
 add('fanion',90,170,p('M16 165V10')+p('M18 14L82 36L18 60Z',R))
 add('rocher',190,90,p('M8 86Q14 40 56 36Q84 6 120 26Q172 30 182 86Z',PB)+p('M40 44Q58 34 72 40Q96 8 120 28Q158 34 164 52Q130 44 112 58Q80 46 40 44Z',W))
-# chalets
+
+# Les chalets
 def chalet(n,w=430,h=390,porte=T):
     b=r(292,18,44,90,R,3)+p('M60 176L215 62L370 176Z',PY)+r(60,170,310,206,PY,4)+sh('M60 170H370V200Q210 230 60 200Z')+p('M12 186L215 38L418 186L392 214L215 88L38 214Z',W)+r(96,250,76,126,porte,8)+c(156,316,5,Y)+r(222,246,108,74,Y,8)+p('M276 246V320M222 283H330')+''.join(c(60+i*31,206+(10 if i%2 else 2)+0,8,(R,Y,B,O)[i%4]) for i in range(11))+p('M200 150a16 16 0 1 0 32 0a16 16 0 1 0 -32 0',PB)
     add(n,w,h,b)
 chalet('chalet')
 add('tasse',210,230,p('M150 100Q206 100 200 146Q194 186 148 180','none',f'stroke="{R}" stroke-width="20" fill="none" stroke-linecap="round"')+p('M22 78H158V182Q158 222 118 222H62Q22 222 22 182Z',R)+e(90,78,68,20,W)+e(90,80,56,14,'#8A5A44')+c(72,78,11,W)+c(104,82,11,W)+p('M66 44Q54 28 66 14M104 44Q92 28 104 10',s='stroke="#fff" stroke-width="9" stroke-linecap="round"')+f'<g>{face(90,140,.9)}</g>')
-# étapes
+
+# Les grands dessins des étapes (s1 à s14), un par halte, et ce qui va avec
 add('s1',330,380,p('M95 170V110Q95 22 165 22T235 110V170','none',f'stroke="{L}" stroke-width="44" fill="none"')+p('M95 172V110Q95 22 165 22T235 110V172','none',f'stroke="{PB}" stroke-width="34" fill="none"')+r(30,160,270,206,W,30)+sh('M30 330H300V340Q300 366 270 366H60Q30 366 30 336Z')+r(52,182,226,162,PB,20)+p('M165 226a24 24 0 0 1 14 43L188 312H142L151 269a24 24 0 0 1 14 -43Z',R))
 add('s2',400,320,r(20,86,330,216,B,24)+r(42,56,330,216,W,24)+r(64,82,80,70,O,14)+c(104,106,15,W)+p('M80 146Q104 122 128 146')+p('M168 98H330M168 130H280')+''.join(c(86+i*42,212,13,R) for i in range(6)))
 add('cle',150,260,c(75,70,54,Y)+c(75,70,24,W)+p('M62 122H88V250H62Z',Y)+p('M88 196H122V220H88M88 234H112V250H88',Y))
@@ -56,17 +130,21 @@ gear=''.join(f'<g transform="rotate({i*45} 250 150)">{r(236,72,28,40,Y,6)}</g>' 
 add('s12',560,360,r(120,40,270,230,T,22)+gear+c(250,150,54,Y)+c(250,150,20,W)+r(340,8,30,40,W,5)+r(10,262,540,40,W,18)+''.join(c(50+i*92,282,12,PB) for i in range(6))+p('M70 304V352M490 304V352')+r(24,196,66,66,W,8)+p('M40 218H74M40 238H64')+r(410,196,62,66,R,8)+r(484,196,58,66,Y,8))
 add('s13',360,400,r(20,14,320,364,T,26)+''.join(r(44,48+i*66,272,52,PB,8)+c(286,74+i*66,8,(R,Y,Y,Y)[i])+p(f'M66 {74+i*66}H190') for i in range(4))+face(180,330,1.0)+p('M60 380V394M300 380V394'))
 add('s14',500,400,r(50,120,400,264,PY,6)+r(90,220,150,164,T,8)+r(268,220,150,110,PB,8)+r(110,14,280,76,Y,12)+p('M150 90V120M350 90V120')+''.join(p(f'M{30+i*55} 120H{85+i*55}V180Q{57.5+i*55} 214 {30+i*55} 180Z',R if i%2==0 else W) for i in range(8)),[TX('OUVERT',250,68,44)])
-# pubs intempestives
+
+# Les pubs intempestives, à renverser sur la piste
 def pub(n,q,mot,sous): add(n,250,220,r(12,12,226,196,q,14)+p('M12 58V26Q12 12 26 12H224Q238 12 238 26V58Z',R)+p('M206 24L222 46M222 24L206 46',s='stroke="#fff" stroke-width="7" stroke-linecap="round"')+f'<path d="M70 164l22 9M180 164l-22 9" stroke="{K}" stroke-width="6" stroke-linecap="round"/><circle cx="88" cy="182" r="6" fill="{K}"/><circle cx="162" cy="182" r="6" fill="{K}"/><path d="M108 196Q125 184 142 196" stroke="{K}" stroke-width="5" fill="none" stroke-linecap="round"/>',[TX(mot,125,104,34),TX(sous,125,138,20,'N')])
 pub('pub1',Y,'GAGNÉ !','clique vite ici'); pub('pub2',PO,'COOKIES ?','tout accepter'); pub('pub3',PB,'URGENT','ton colis attend'); pub('pub4',PR,'PROMO','plus que 2 min')
-# flocon et cube
+
+# Le flocon à attraper
 add('flocon',110,110,''.join(f'<g transform="rotate({i*60} 55 55)">{p("M55 55V12M55 30L42 18M55 30L68 18",s=f"stroke=\"{L}\" stroke-width=\"17\" stroke-linecap=\"round\"")}</g>' for i in range(6))+''.join(f'<g transform="rotate({i*60} 55 55)">{p("M55 55V12M55 30L42 18M55 30L68 18",s="stroke=\"#fff\" stroke-width=\"9\" stroke-linecap=\"round\"")}</g>' for i in range(6)))
-# chouette
+
+# La chouette : éveillée (hibou), endormie (dodo), ses skis, son écharpe, ses bâtons
 for n,sl in (('hibou',False),('dodo',True)):
     g=Iso(1,0,0,5); owl2(g,110,214,2.75,1,ski=False,sleep=sl); add(n,220,232,g.svg())
 add('skis',330,60,p('M10 40H262Q304 40 318 12',s=f'stroke="{L}" stroke-width="24" stroke-linecap="round"')+p('M10 40H262Q304 40 318 12',s=f'stroke="{R}" stroke-width="14" stroke-linecap="round"'))
 add('baton',60,190,p('M30 12V176',s=f'stroke="{L}" stroke-width="9" stroke-linecap="round"')+e(30,160,20,8,Y)+r(20,6,20,38,T,8))
 add('echarpe',170,70,p('M164 14Q120 2 84 22T10 26L18 60Q56 68 92 48T164 44Z',R)+p('M30 28L36 60M52 27L58 56',s='stroke="#fff" stroke-width="6"'))
+
 
 # lieux : ville des géants, village, sommets
 G1,G2,G3='#B9B5C8','#A39FB6','#D3D0DD'
@@ -91,10 +169,12 @@ add('lampions',560,300,p('M20 290V30M540 290V30',s=f'stroke="{L}" stroke-width="
 add('lune',200,200,p('M128 14A88 88 0 1 0 186 128A70 70 0 0 1 128 14Z',Y)+f'<circle cx="76" cy="102" r="6" fill="{K}"/><path d="M70 130Q88 144 104 130" stroke="{K}" stroke-width="5" fill="none" stroke-linecap="round"/>')
 add('etoile',80,80,p('M40 6L49 30L74 32L54 48L61 73L40 58L19 73L26 48L6 32L31 30Z',Y))
 add('mont3',760,620,p('M10 610L210 250L290 340L430 20L560 260L620 200L750 610Z','#A9C3EE')+p('M430 20L330 238L388 214L420 280L470 206L528 232L552 246Z',W)+p('M210 250L150 358L192 340L222 382L262 308Z',W))
-# récompenses
+
+# Les récompenses : la luge, le masque anti-pub, la cape
 add('luge',340,120,p('M20 96H262Q318 96 318 50Q318 26 296 28','none',f'stroke="{L}" stroke-width="22" fill="none" stroke-linecap="round"')+p('M20 96H262Q318 96 318 50Q318 26 296 28','none',f'stroke="{T}" stroke-width="12" fill="none" stroke-linecap="round"')+r(70,56,16,40,O,3)+r(210,56,16,40,O,3)+r(26,36,250,24,O,9)+p('M50 48H250'))
 add('masque',130,70,r(10,8,110,50,R,24)+r(20,16,90,34,B,17)+p('M36 40L52 24M50 42L62 30',s='stroke="#fff" stroke-width="6" stroke-linecap="round"'))
 add('cape',150,170,p('M138 12Q92 6 70 40Q36 96 10 128Q30 136 40 152Q60 140 74 158Q92 138 112 152Q126 80 142 40Z',Y)+p('M96 44Q76 92 60 126M118 48Q108 96 100 124'))
+
 
 # nouveaux lieux : lac gelé, marché de Noël, grotte de glace, aurore
 add('bouleau',130,430,p('M56 424L60 20H78L82 424Z',W)+''.join(p(f'M{58+(i%2)*10} {60+i*44}H{70+(i%2)*8}',s=f'stroke="{K}" stroke-width="6" stroke-linecap="round"') for i in range(8))+p('M66 150L24 96M72 120L112 70M66 210L22 176',s=f'stroke="{L}" stroke-width="7" stroke-linecap="round" fill="none"')+c(22,92,14,PO)+c(112,64,16,PO)+c(18,172,12,PO))
@@ -115,6 +195,7 @@ add('roche',620,560,p('M10 550Q30 260 120 220Q150 60 260 90Q330 10 420 100Q540 1
 add('chauve',190,100,p('M95 40Q60 4 8 20Q30 40 26 66Q46 54 62 70Q78 60 95 86Q112 60 128 70Q144 54 164 66Q160 40 182 20Q130 4 95 40Z','#7C6FA8')+p('M78 34L82 14L95 26L108 14L112 34Q112 58 95 60Q78 58 78 34Z','#7C6FA8')+c(88,40,4,W,'')+c(102,40,4,W,''))
 A['aurore']=dict(w=1000,h=330,t=[],s='<defs><linearGradient id="g" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#7DF0C8"/><stop offset="1" stop-color="#9C8CF0"/></linearGradient></defs><path d="M10 270Q150 60 330 150T660 110Q850 40 990 100Q860 240 660 220T330 270Q150 290 10 270Z" fill="url(#g)"/><path d="M110 210Q200 130 330 186T660 150Q800 100 900 112" fill="none" stroke="#ffffff" stroke-width="9" stroke-linecap="round" opacity=".6"/>')
 
+
 # luge en bois tirée par la maman, et bébés chouettes (bonnet et duvet de couleurs variées)
 WO,WD='#E2A46C','#C98650'
 add('traineau',340,130,p('M14 110H286Q330 110 330 66Q330 44 310 46','none',f'stroke="{L}" stroke-width="20" fill="none" stroke-linecap="round"')+p('M14 110H286Q330 110 330 66Q330 44 310 46','none',f'stroke="{WD}" stroke-width="11" fill="none" stroke-linecap="round"')+r(58,82,16,26,WD,2)+r(236,82,16,26,WD,2)+r(16,26,288,30,WO,8)+r(16,58,288,28,WO,8)+p('M40 41H96M150 41H214M70 72H140M190 72H262',s=f'stroke="{WD}" stroke-width="4" stroke-linecap="round"')+''.join(c(x,y,4,L,'') for x in (30,290) for y in (41,72)))
@@ -124,6 +205,7 @@ for i,(bon,duv) in enumerate(((R,'#FBD9C3'),(B,'#E9E4F5'),(Y,'#D9C3B0'),('#8C6FC
 
 add('tas',430,330,p('M10 322Q4 262 58 250Q56 186 122 178Q136 104 206 108Q262 66 312 128Q372 136 372 208Q424 226 420 322Z',W)+p('M58 250Q92 236 122 254M206 108Q232 104 250 122M330 214Q352 200 372 208M150 300Q186 280 226 300M300 296Q330 278 366 294',s=f'stroke="{PB}" stroke-width="7" stroke-linecap="round" fill="none"')+f'<g transform="rotate(-5 206 190)">'+r(196,190,20,92,O,3)+r(84,140,244,88,Y,10)+'</g>',(TX('Fermé',206,176,30),TX('trop de neige',206,207,21)))
 
+
 # œuf de l'échauffement, et bâtons de la boutique (90 x 190, poignée en haut)
 add('oeuf',120,146,p('M60 8C88 8 108 58 108 90C108 122 88 138 60 138C32 138 12 122 12 90C12 58 32 8 60 8Z',PO)+c(44,62,8,R,'')+c(78,82,10,T,'')+c(42,104,9,Y,'')+c(74,42,5,B,'')+c(80,116,6,R,''))
 def tige(f,extra=''): return p('M45 40V178',s=f'stroke="{L}" stroke-width="15" stroke-linecap="round"')+p('M45 40V178',s=f'stroke="{f}" stroke-width="7" stroke-linecap="round"')+extra+e(45,164,19,7,W)
@@ -132,14 +214,30 @@ add('bat_crayon',90,190,r(29,38,32,104,Y,2)+p('M40 40V140M50 40V140',s=f'stroke=
 add('bat_carotte',90,190,p('M44 52Q24 30 30 10Q42 18 44 34Q46 10 58 4Q64 22 52 40Q64 26 76 28Q72 46 50 54Z',T)+p('M22 58Q46 44 68 58Q68 110 45 182Q22 112 22 58Z','#F2894A')+p('M26 78H42M50 98H64M31 118H44',s=f'stroke="{L}" stroke-width="4" stroke-linecap="round"'))
 add('bat_etoile',90,190,tige('#8C6FC4',p('M45 4L56 30L84 32L62 50L70 77L45 62L20 77L28 50L6 32L34 30Z',Y)+c(37,42,3.5,K,'')+c(53,42,3.5,K,'')+p('M39 50Q45 56 51 50',s=f'stroke="{K}" stroke-width="3" stroke-linecap="round"')))
 add('bat_coeur',90,190,tige('#fff',p('M45 78Q4 46 12 24Q22 4 45 24Q68 4 78 24Q86 46 45 78Z',R)+p('M26 28Q30 20 37 24',s='stroke="#fff" stroke-width="5" stroke-linecap="round"')))
-open('site/art.js','w').write('// Dessins en papier découpé : une ligne par découpe (w,h = taille ; s = SVG ; t = textes)\nconst ART={\n'+',\n'.join(f'{json.dumps(k)}:{json.dumps(v,ensure_ascii=False)}' for k,v in A.items())+'\n};\n')
-h='<body style="background:#cdebea;margin:10px">'+''.join(f'<svg width="{v["w"]*.62}" height="{v["h"]*.62}" viewBox="0 0 {v["w"]} {v["h"]}" style="margin:8px;overflow:visible">{v["s"]}'+''.join(f'<text x="{t[1]}" y="{t[2]}" font-size="{t[3]}" text-anchor="middle" font-weight="800">{t[0]}</text>' for t in v['t'])+'</svg>' for v in A.values())
-open('art.html','w').write(h)
+
+# ---------- Les sorties ----------
+
+# 1. site/art.js : une ligne par dessin, lue par le jeu
+open('site/art.js', 'w').write('// Dessins en papier découpé : une ligne par découpe (w,h = taille ; s = SVG ; t = textes)\nconst ART={\n' + ',\n'.join(f'{json.dumps(k)}:{json.dumps(v,ensure_ascii=False)}' for k, v in A.items()) + '\n};\n')
+
+# 2. art.html : une planche avec tous les dessins, réduits à 62 %, pour les vérifier
+h = '<body style="background:#cdebea;margin:10px">' + ''.join(f'<svg width="{v["w"]*.62}" height="{v["h"]*.62}" viewBox="0 0 {v["w"]} {v["h"]}" style="margin:8px;overflow:visible">{v["s"]}' + ''.join(f'<text x="{t[1]}" y="{t[2]}" font-size="{t[3]}" text-anchor="middle" font-weight="800">{t[0]}</text>' for t in v['t']) + '</svg>' for v in A.values())
+open('art.html', 'w').write(h)
+
+# 3. art.png : la capture de cette planche, prise par un navigateur sans fenêtre (Playwright)
 from playwright.sync_api import sync_playwright
 with sync_playwright() as q:
-    b=q.chromium.launch(); g=b.new_page(viewport={'width':1700,'height':1000}); g.goto(pathlib.Path('art.html').resolve().as_uri()); g.screenshot(path='art.png',full_page=True); b.close()
+    b = q.chromium.launch()
+    g = b.new_page(viewport={'width': 1700, 'height': 1000})
+    g.goto(pathlib.Path('art.html').resolve().as_uri())
+    g.screenshot(path='art.png', full_page=True)
+    b.close()
 print(len(A))
+
+# 4. Vérifier que chaque dessin est un SVG valide (une balise mal fermée casserait le jeu)
 import xml.dom.minidom as X
-for k,v in A.items():
-    try: X.parseString('<svg>'+v['s']+'</svg>')
-    except Exception as x: print('INVALIDE',k,x)
+for k, v in A.items():
+    try:
+        X.parseString('<svg>' + v['s'] + '</svg>')
+    except Exception as x:
+        print('INVALIDE', k, x)

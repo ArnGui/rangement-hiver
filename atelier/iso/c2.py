@@ -1,4 +1,14 @@
+"""Les corrections du guide, qui ont le dernier mot sur content.py.
+
+  D      pour chaque étape (de 1 à 14) : (gestes « D'abord », sections).
+         Les sections peuvent être un mot-clé ('PROJ', 'PAP') pour un contenu spécial.
+  PAP2   les sections de l'étape « Papiers et photos »
+  KEEP2  combien de temps garder ses papiers : (durée, quoi)
+  W      l'encadré « À savoir » de certaines étapes
+  NEED   le matériel nécessaire, quand il change
+"""
 from content import *
+# Étape : (gestes « D'abord », sections)
 # étape : (d'abord, sections)
 D={
 1:(["Installer *Bitwarden*, qui retient tes mots de passe","Le protéger par 5 ou 6 mots tirés au hasard, jamais utilisés ailleurs","Donner à chaque boîte mail un mot de passe neuf, différent des autres","Installer *Ente Auth*, pour les codes à six chiffres, et y créer un compte","Activer la double authentification sur Bitwarden et chaque boîte mail"],
