@@ -509,13 +509,16 @@ function renduEtape(i, sansAnimation) {
     '<div class="geste"><h3>C’est bouclé.</h3><p>La chouette est fière. Elle ne le dira pas.</p></div>';
 
   const pied = k ?
-    `<button data-a="${k===ECHAUFFEMENT?'passer':'plustard'}">${k===ECHAUFFEMENT?'Passer':'Plus tard'}</button><button class="go" data-fait="${k}">C’est fait ✓</button>` :
+    `<button data-a="${k===ECHAUFFEMENT?'passer':'plustard'}" ${sansAnimation?'':'disabled'}>${k===ECHAUFFEMENT?'Passer':'Plus tard'}</button><button class="go" data-fait="${k}">C’est fait ✓</button>` :
     i === 3 ? '<button data-a="chalet">M’arrêter là</button><button class="go" data-a="suite">Continuer à skier →</button>' :
     `<button data-a="fermer">Fermer</button><button class="go" data-a="suite">Continuer →</button>`;
 
   $('carte').innerHTML=`<article class="${sansAnimation?'fixe':''}" style="--pc:${couleurPale}" aria-label="${etape.t}"><header><small><span>${nomChapitre} · étape ${i+1} sur ${NB_PRINCIPALES}</span><span class="nb">≈ ${k===ECHAUFFEMENT?'2 min':etape.u}</span></small><h2>${etape.t}</h2><p>${etape.p}</p><button class="croix" data-a="fermer" aria-label="Fermer">×</button></header>
   <div class="corps">${faits?`<div class="faits">${faits}</div>`:''}${geste}${savoir?`<div class="savoirs">${bouclee?'<small>En savoir plus</small>':''}${savoir}</div>`:''}</div>
   <div id="hibou" hidden></div><footer>${pied}</footer></article>`;
+  // « Plus tard » est au même endroit que les flèches du téléphone : on ne
+  // l'active qu'après 2 secondes, pour ne pas le toucher sans le vouloir.
+  if (!sansAnimation) setTimeout(() => { const b = $('carte').querySelector('[data-a=plustard][disabled],[data-a=passer][disabled]'); if (b) b.disabled = false; }, 2000);
 }
 
 // La carte de la ville des géants : d'abord les victoires du joueur, puis,
