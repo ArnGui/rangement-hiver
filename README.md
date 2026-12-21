@@ -30,3 +30,4 @@ Commande de déploiement : `npx wrangler deploy`.
 - Moteur 3D : [Three.js](https://threejs.org) r160, licence MIT.
 - Police : Atkinson Hyperlegible Next et Mono, Braille Institute, licence SIL OFL (voir `LICENCE-POLICE.txt`).
 - Idée du monde en papier : [Mr. Panda](https://github.com/andrewwoan/mr-pandas-psychologically-safe-portfolio), d'Andrew Woan. Dessins et code originaux.
+- Musique : airs de Noël traditionnels du domaine public, joués par une boîte à musique synthétisée dans le navigateur.
