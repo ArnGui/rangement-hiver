@@ -312,7 +312,7 @@ let equiper = () => {};
 
 // La ville des géants : une halte spéciale, entre la 3e et la 4e étape.
 // Son numéro (50) sert seulement à la distinguer des vraies étapes.
-const X_GEANTS = X_DEPART + 3 * ECART_ETAPES - 11;
+const X_GEANTS = X_DEPART + 3 * ECART_ETAPES - 10;
 const HALTE_GEANTS = 50;
 
 const X_PANNEAU = X_GEANTS - 5.6;  // le panneau à l'entrée de la ville
@@ -325,7 +325,7 @@ const LIEUX = ['La forêt', 'Le lac gelé', 'La ville des géants', 'Le village 
 
 // Entre deux étapes, la piste fait des bosses. Pour chaque intervalle :
 // [nombre de bosses, hauteur des bosses]. La liste se répète après 15.
-const bosses = [[1,.55],[2,.42],[1,.8],[2,.5],[3,.32],[1,.9],[2,.55],[1,.6],[2,.5],[3,.36],[1,.85],[2,.5],[1,.7],[2,.45],[1,.5]];
+const bosses = [[1,.55],[2,.42],[1,.4],[2,.5],[3,.32],[1,.9],[2,.55],[1,.6],[2,.5],[3,.36],[1,.85],[2,.5],[1,.7],[2,.45],[1,.5]];
 
 // Hauteur du sol à la position x. C'est la fonction la plus utilisée du
 // jeu : le décor, la chouette et la caméra s'y posent.
@@ -336,7 +336,9 @@ function sol(x) {
   const position = (x - X_DEPART) / ECART_ETAPES;  // 2,5 = à mi-chemin entre les étapes 2 et 3
   const i = Math.floor(position);                   // l'étape juste avant
   const t = (position - i);                         // la part du chemin déjà faite, de 0 à 1
-  const debutBosses = .21, finBosses = .8;          // près des étapes, le sol reste plat
+  // Près des étapes, le sol reste plat. Avant la 4e, il l'est plus tôt : la ville
+  // des géants s'y arrête aussi, et dans une pente la chouette glisserait pendant la lecture.
+  const debutBosses = .21, finBosses = i === 2 ? .52 : .8;
   const palier = j => -1.7 * j;                     // hauteur du plat de l'étape j : chaque étape est un peu plus bas
 
   if (i < 0) return 1.2 * doux(borne(1 - (x - 9) / 9, 0, 1));  // le petit départ, avant la première étape

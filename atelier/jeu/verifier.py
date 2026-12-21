@@ -99,7 +99,7 @@ def parcours(nav, nom, **k):
     g.evaluate("()=>{const v=JSON.parse(localStorage['grand-rangement-v2']);}")
     g.evaluate('__jeu.aller(2)')
     g.keyboard.press('Escape')
-    g.evaluate('__jeu.poser(24+3*27-11-1.5)')
+    g.evaluate('__jeu.poser(24+3*27-10-1.5)')
     avancer(g, .5)
     assert 'Trois géants' in g.inner_text('#carte'), g.inner_text('#carte')[:200]
     deborde(g)
@@ -148,6 +148,34 @@ def parcours(nav, nom, **k):
     g.evaluate('()=>{for(let x=5;x<__jeu.L+3;x+=4){__jeu.poser(x);__jeu.avancer(1/60,true)}}')
     assert not g.erreurs, g.erreurs[:3]
     print(nom, ': parcours complet, vitesse avec le thermos', round(vmax, 1))
+    g.context.close()
+
+
+def haltes(nav):
+    """À chaque halte, le sol est plat et la carte reste ouverte : au premier passage, puis quand on y repasse doucement."""
+    g = ouvrir(nav, 'haltes', viewport={'width': 1280, 'height': 720})
+    g.click('#jouer')
+    ville = 24 + 3 * 27 - 10
+    for nom, x in [(f'étape {i+1}', 24 + 27 * i - .9) for i in range(10)] + [('la ville', ville), ('le chalet', 24 + 270 - .9)]:
+        assert abs(g.evaluate('x=>__jeu.sol(x+1.5)-__jeu.sol(x-1.5)', x)) < .02, nom + ' : le sol penche'
+        g.evaluate('__jeu.aller(-1)')  # oublie les haltes déjà vues
+        for passage in ('premier passage', 'retour'):
+            g.keyboard.press('Escape')
+            loin = x + (-5 if nom == 'la ville' else 5)  # à l'écart des autres haltes
+            g.evaluate('([l,x])=>{__jeu.poser(l);__jeu.avancer(1/60,true);__jeu.poser(x-3)}', [loin, x])
+            # On appuie sur la flèche. Au premier passage, on la garde une demi-seconde de trop, comme un vrai doigt.
+            g.keyboard.down('ArrowRight')
+            g.evaluate("n=>{for(let i=0;i<n&&document.getElementById('carte').hidden;i++)__jeu.avancer(1/60,true)}", 240 if passage == 'premier passage' else 12)
+            if passage == 'premier passage':
+                avancer(g, .5)
+            g.keyboard.up('ArrowRight')
+            avancer(g, .5)
+            assert g.is_visible('#carte'), (nom, passage, 'pas de carte')
+            avant = g.inner_text('#carte h2')
+            g.evaluate('()=>{for(let i=0;i<1200;i++)__jeu.avancer(1/60,true)}')  # 20 secondes de lecture
+            assert g.is_visible('#carte') and g.inner_text('#carte h2') == avant, (nom, passage, 'la carte se ferme')
+    assert not g.erreurs, g.erreurs[:3]
+    print('haltes : sol plat, cartes stables')
     g.context.close()
 
 
@@ -207,6 +235,7 @@ with sync_playwright() as q:
     except Exception:
         nav = q.chromium.launch(args=OPTIONS, channel='chrome')
     conversion(nav)
+    haltes(nav)
     plus_tard(nav)
     parcours(nav, 'ordi', viewport={'width': 1280, 'height': 720})
     parcours(nav, 'tel', viewport={'width': 390, 'height': 800}, has_touch=True, is_mobile=True)
