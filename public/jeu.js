@@ -18,17 +18,17 @@ const CLE='grand-rangement-v1'; let joue=false;
 const neuf=()=>({x:5,c:{},f:0,p:0,vu:{},j:{},o:{},ski:0,d:0,a:{},h:{},noms:{},la:0}); let etat=neuf();
 const garder=()=>{if(joue)etat.la=Date.now();try{localStorage.setItem(CLE,JSON.stringify(etat))}catch(e){}};
 try{const s=JSON.parse(localStorage.getItem(CLE)||'null');if(s&&s.c)etat=Object.assign(etat,s)}catch(e){}
-const nD=i=>ETAPES[i].d.filter((_,j)=>etat.c[i+'d'+j]).length, fini=i=>nD(i)===ETAPES[i].d.length;
+const nD=i=>ETAPES[i].d.filter((_,j)=>etat.c[i+'d'+j]).length, fini=i=>nD(i)===ETAPES[i].d.length, nS=i=>Object.keys(etat.c).filter(k=>etat.c[k]&&k.startsWith(i+'s')&&k!=='0s1_1').length;
 
 // échauffement : un geste de deux minutes, qui fait éclore l'œuf posé dans la luge dès le départ
-const ECH='0s1_1', petits=()=>[-1,...ETAPES.keys()].filter(i=>i<0?etat.c[ECH]:fini(i)), solde=()=>etat.f-etat.d;
+const ECH='0s1_1', petits=()=>[-1,...ETAPES.keys()].filter(i=>i<0?etat.c[ECH]:fini(i)), solde=()=>Math.max(0,etat.f-etat.d), PRIME=20, vaut=k=>k===ECH||/^\d+d/.test(k)?5:2;
 const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'), pl=(n,m)=>`${n} ${m}${n>1?'s':''}`, nomDe=i=>etat.noms[i]||'';
 
 // garde-robe : bonnets et écharpes changent de couleur, les bâtons changent de dessin
 const HABITS={b:{n:'Bonnet',l:[['sapin','Sapin',0,'#2AA198'],['nuit','Nuit',10,'#4A7FC9'],['braise','Braise',10,'#EE7B4F'],['prune','Prune',15,'#8C6FC4'],['reglisse','Réglisse',20,'#5B4356'],['miel','Miel',25,'#F2BC3A']]},
  e:{n:'Écharpe',l:[['baie','Baie',0,'#E5446D'],['menthe','Menthe',10,'#2AA198'],['ciel','Ciel',10,'#4A7FC9'],['soleil','Soleil',15,'#F2BC3A'],['lilas','Lilas',20,'#8C6FC4'],['corbeau','Corbeau',25,'#5B4356']]},
- s:{n:'Bâtons',l:[['','Classiques',0,'baton'],['crayon','Crayons',15,'bat_crayon'],['carotte','Carottes',20,'bat_carotte'],['coeur','Cœurs',25,'bat_coeur'],['sucre','Sucres d’orge',30,'bat_sucre'],['etoile','Étoiles',40,'bat_etoile']]}};
-const porte=g=>HABITS[g].l.find(h=>h[0]===etat.h[g])||HABITS[g].l[0];
+ s:{n:'Bâtons',l:[['','Classiques',0,'baton'],['crayon','Crayons',15,'bat_crayon'],['carotte','Carottes',20,'bat_carotte'],['coeur','Cœurs',25,'bat_coeur'],['sucre','Sucres d’orge',30,'bat_sucre',1],['etoile','Étoiles',40,'bat_etoile',3]]}};
+const bouclees=()=>ETAPES.filter((_,i)=>fini(i)).length, porte=g=>HABITS[g].l.find(h=>h[0]===etat.h[g])||HABITS[g].l[0];
 const teint=(s,b,e)=>s.split('#2AA198').join('@b').split('#E5446D').join('@e').split('@b').join(b).split('@e').join(e);
 const tenue=n=>{ const b=porte('b'), e=porte('e'), k=n+'_'+b[0]+'_'+e[0]; if(!ART[k]) ART[k]={...ART[n],s:teint(ART[n].s,b[3],e[3])}; return k };
 const des=(n,vb)=>`<svg viewBox="${vb||`0 0 ${ART[n].w} ${ART[n].h}`}" aria-hidden="true">${ART[n].s}</svg>`;
@@ -61,13 +61,20 @@ const cable0=x=>-1.7*(x-X0)/PAS+6.4+Math.sin(x*.24)*.12, cable=x=>x>L-20?cable0(
 let ouverte=-1, congedie=-1, auto=false;
 const cube=(q,n)=>`<svg viewBox="0 0 32 36" aria-hidden="true"><g stroke="#D9305F" stroke-width="2" stroke-linejoin="round"><path d="M16 2l13 7v16l-13 8-13-8V9z" fill="${q}"/><path d="M3 9l13 8 13-8M16 17v16" fill="none"/></g><text x="16" y="13.8" text-anchor="middle" font-family="M,monospace" font-weight="800" font-size="12" fill="#33162B">${n}</text></svg>`;
 function majPiste(){
+  { const n=$('suiteN'); if(n&&ouverte>=0&&ouverte<N) n.textContent=nS(ouverte)+' /'+n.textContent.split('/')[1] }
   const fl=s=>`<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="${s}"/></svg>`, dep=ici<0||ici>N;
   $('piste').innerHTML=`<div class="cubes">${ETAPES.map((e,i)=>`<button data-i="${i}" class="${ici===i?'ici':''}" aria-label="Aller à : ${e.t}${fini(i)?' (terminée)':''}" title="${e.t}">${cube(fini(i)?CH[chap(i)][1]:nD(i)?CH[chap(i)][2]:'#fff',i<13?i+1:'+')}</button>`).join('')}</div>
   <div class="pas"><button data-i="${ici-1}" aria-label="Étape précédente" ${dep||!ici?'disabled':''}>${fl('M15 5l-7 7 7 7')}</button><button data-liste>${dep?'Départ':ici===N?'Arrivée':ici===13?'Bonus':`Étape ${ici+1} sur 13`} ${fl('M5 15l7-7 7 7')}</button><button data-i="${dep?0:ici+1}" aria-label="Étape suivante" ${ici===N?'disabled':''}>${fl('M9 5l7 7-7 7')}</button></div>`;
   $('nG').textContent=Object.values(etat.c).filter(Boolean).length; $('nF').textContent=solde(); $('nP').textContent=etat.p;
 }
 let ici=-1;
-const coche=(id,t)=>`<label><input type="checkbox" id="c${id}" data-k="${id}" ${etat.c[id]?'checked':''}><span>${t}</span></label>`;
+// sites officiels, vérifiés en décembre 2026
+const LIENS={'0d0':['Bitwarden','https://bitwarden.com/download/'],'0d3':['Ente Auth','https://ente.com/auth/'],'1d0':['le mode d’emploi','https://bitwarden.com/help/import-data/'],'2d2':['Filigrane Facile','https://filigrane.beta.gouv.fr/'],'3d1':['Linux Mint','https://www.linuxmint.com/download.php'],'4d0':['Firefox','https://www.firefox.com/fr/'],'4d1':['uBlock Origin','https://addons.mozilla.org/fr/firefox/addon/ublock-origin/'],'8d1':['NAPS2','https://www.naps2.com/'],'9d0':['Proton Mail','https://proton.me/fr/mail'],'10d1':['KopiaUI','https://kopia.io/docs/installation/'],'11d1':['UniGetUI','https://devolutions.net/unigetui/'],'12d0':['OpenMediaVault','https://www.openmediavault.org/download.html'],'12d3':['WireGuard','https://www.wireguard.com/install/']};
+const coche=(id,t)=>`<label><input type="checkbox" id="c${id}" data-k="${id}" ${etat.c[id]?'checked':''}><span>${t}</span></label>${LIENS[id]&&!etat.c[id]?`<a class="faire" data-lien="${id}" href="${LIENS[id][1]}" target="_blank" rel="noopener">Le faire maintenant <i>ouvre ${LIENS[id][0]}</i></a>`:''}`;
+// gestes courts, pour les rendez-vous
+const COURT={'0s1_1':'Mettre un code à 6 chiffres sur le téléphone','0d0':'Installer Bitwarden','0d1':'Choisir la phrase secrète de Bitwarden','0d2':'Changer le mot de passe de mes boîtes mail','0d3':'Installer Ente Auth','0d4':'Activer la double authentification','4d0':'Installer Firefox','4d1':'Ajouter uBlock Origin à Firefox','10d1':'Lancer une première sauvegarde avec KopiaUI'};
+const texte=k=>COURT[k]||ETAPES[parseInt(k)].d[+k.split('d')[1]].replace(/<[^>]+>/g,'').split(/ ?[?:,;(]/)[0];
+const aFaire=()=>[ECH,'0d0','4d0','4d1','0d2','0d3','10d1','2d0','5d2','3d2','6d0',...ETAPES.slice(0,12).flatMap((e,i)=>e.d.map((_,q)=>i+'d'+q))].filter((k,q,T)=>!etat.c[k]&&T.indexOf(k)===q);
 function ouvrir(i){
   if(ouverte===i) return; ouverte=i; etat.vu[i]=1; serie=[]; const z=$('carte'); z.hidden=false; z.className='on'; blip(520,.08); blip(780,.1,.07);
   if(i===N) return arrivee(); if(i===GEANT) return geants();
@@ -75,7 +82,7 @@ function ouvrir(i){
   z.innerHTML=`<article style="--pc:${pale}" aria-label="${e.t}"><header><small><span>${nom} · ${i<13?`étape ${i+1} sur 13`:'facultatif'}</span><span class="nb">≈ ${DUREES[i]}</span></small><h2>${e.t}</h2><p>${e.p}</p></header>
   <div class="corps">${i?'':`<div class="abord echauf">${des(etat.c[ECH]?'bebe2':'oeuf')}<div><h3>Échauffement <i>2 minutes</i></h3>${coche(ECH,e.s[1][1][1])}<p id="ech">${etat.c[ECH]?'L’œuf a éclos.':'Un œuf attend dans la luge. Ce geste le fait éclore.'}</p></div></div>`}<div class="abord"><h3>D’abord <i>si tu ne fais que ça, c’est déjà bien</i></h3>${e.d.map((t,j)=>coche(i+'d'+j,t)).join('')}</div>
   <p class="note"><strong>Il te faut :</strong> ${e.n}</p>${e.w?`<p class="note">${e.w}</p>`:''}
-  <details><summary>La suite, un autre soir (${reste} gestes)</summary>${e.s.map((s,a)=>`<h3>${s[0]}</h3>${s[1].map((t,j)=>i+'s'+a+'_'+j===ECH?'':coche(i+'s'+a+'_'+j,t)).join('')}`).join('')}${e.i?`<p class="note">${e.i}</p>`:''}</details></div>
+  <details class="plus" ${fini(i)?'open':''}><summary><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3.400" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9l7 7 7-7"/></svg><span><b>Pour aller plus loin</b><i>${e.s.map(s=>s[0]).join(', ')}</i></span><em id="suiteN">${nS(i)} / ${reste}</em></summary>${e.s.map((s,a)=>`<h3>${s[0]}</h3>${s[1].map((t,j)=>i+'s'+a+'_'+j===ECH?'':coche(i+'s'+a+'_'+j,t)).join('')}`).join('')}${e.i?`<p class="note">${e.i}</p>`:''}</details></div>
   <div id="hibou" hidden></div><footer><button data-a="fermer">Fermer</button><button class="go" data-a="suite">${i<N-1?'Halte suivante →':'Vers le chalet →'}</button></footer></article>`;
 }
 function geants(){
@@ -87,26 +94,26 @@ function geants(){
 function arrivee(){
   const g=Object.values(etat.c).filter(Boolean).length, f=ETAPES.filter((_,i)=>fini(i)).length, pr=ETAPES.map((_,i)=>i).filter(i=>etat.j[i]&&!fini(i)), s=n=>n>1?'s':'';
   $('carte').innerHTML=`<article style="--pc:#FBEE86"><header><small><span>Arrivée</span></small><h2>${g?'Un chocolat chaud':'Un chocolat tiède'}</h2><p>${g?`${f} étape${s(f)} bouclée${s(f)}, ${g} geste${s(g)} fait${s(g)}, ${etat.f} flocon${s(etat.f)} et ${etat.p} pub${s(etat.p)} au tapis.${petits().length?` ${pl(petits().length,'bébé')} au chaud.`:''}`:`Zéro geste, ${etat.f} flocon${s(etat.f)}. Belle descente. Et tes mots de passe, on en parle ?`}</p></header>
-  <div class="corps">${pr.length?`<h3>Tu m’as fait ${pr.length} promesse${s(pr.length)}</h3><p>Je les ai notées. J’ai une très bonne mémoire, et de grands yeux.</p><p class="prom">${pr.map(i=>`<button data-va="${i}">${ETAPES[i].t}</button>`).join('')}</p>`:''}<h3>Et après : la routine</h3><p>Le grand rangement ne se refait pas. Ces huit gestes, une fois par trimestre, suffisent.</p><ul>${ROUTINE.map(r=>`<li>${r}</li>`).join('')}</ul></div>
+  <div class="corps"><div id="blocrdv">${blocRdv()}</div>${pr.length?`<h3>Tu m’as fait ${pr.length} promesse${s(pr.length)}</h3><p>Je les ai notées. J’ai une très bonne mémoire, et de grands yeux.</p><p class="prom">${pr.map(i=>`<button data-va="${i}">${ETAPES[i].t}</button>`).join('')}</p>`:''}<h3>Et après : la routine</h3><p>Le grand rangement ne se refait pas. Ces huit gestes, une fois par trimestre, suffisent.</p><ul>${ROUTINE.map(r=>`<li>${r}</li>`).join('')}</ul></div>
   <footer><button data-a="infos">Sources</button><button class="go" data-a="suite">Repartir pour un tour →</button></footer></article>`;
 }
 function infos(){
   fermer(); ouverte=99; const z=$('carte'); z.hidden=false; z.className='on';
   z.innerHTML=`<article style="--pc:#FBD9C3"><header><small><span>Édition 2026-2027</span></small><h2>À propos du guide</h2><p>Tout a été vérifié en décembre 2026 et vaut pour cette saison. Le guide sera actualisé ensuite.</p></header>
-  <div class="corps"><h3>Les outils</h3><p>Ceux <b>en vert</b> sont open source et utilisables gratuitement. Le signe † marque les exceptions : gratuits, mais pas entièrement open source (DuckDuckGo, Qwant, WizTree, TrueNAS).</p>${/claude/.test(location.hostname)||location.protocol==='file:'?'':'<h3>Le guide à imprimer</h3><p><a href="guide/Le-grand-rangement-d-hiver.pdf">En couleur</a> ou <a href="guide/Le-grand-rangement-d-hiver_eco-encre.pdf">en version éco-encre</a>, en PDF.</p>'}<h3>Tes données</h3><p>Tes coches sont enregistrées dans ce navigateur, sur cet appareil. Personne d’autre ne les voit.</p><h3>Sources</h3><ol>${SOURCES.map(s=>`<li>${s}</li>`).join('')}</ol><p>* Étude évaluée par les pairs. Les conseils sans source relèvent de l’usage courant.</p><h3>Merci</h3><p>L’idée du monde en papier vient du <a href="https://github.com/andrewwoan/mr-pandas-psychologically-safe-portfolio" target="_blank" rel="noopener">portfolio de Mr. Panda</a>, d’Andrew Woan. Dessins et code sont originaux, avec Three.js et la police Atkinson Hyperlegible.</p><p><button data-a="zero">Tout décocher et recommencer</button></p></div>
+  <div class="corps"><h3>Les outils</h3><p>Ceux <b>en vert</b> sont open source et utilisables gratuitement. Le signe † marque les exceptions : gratuits, mais pas entièrement open source (DuckDuckGo, Qwant, WizTree, TrueNAS).</p>${/claude/.test(location.hostname)||location.protocol==='file:'?'':'<h3>Le guide à imprimer</h3><p><a href="guide/Le-grand-rangement-d-hiver.pdf">En couleur</a> ou <a href="guide/Le-grand-rangement-d-hiver_eco-encre.pdf">en version éco-encre</a>, en PDF.</p>'}<h3>Tes données</h3><p>Tes coches sont enregistrées dans ce navigateur, sur cet appareil. Personne d’autre ne les voit.</p><h3>Sources</h3><ol>${SOURCES.map(s=>`<li>${s}</li>`).join('')}</ol><p>* Étude évaluée par les pairs. Les conseils sans source relèvent de l’usage courant.</p><h3>Merci</h3><p>L’idée du monde en papier vient du <a href="https://github.com/andrewwoan/mr-pandas-psychologically-safe-portfolio" target="_blank" rel="noopener">portfolio de Mr. Panda</a>, d’Andrew Woan. Dessins et code sont originaux, avec Three.js et la police Atkinson Hyperlegible.</p><p class="signe">Jeu fait avec le <svg viewBox="0 0 24 24" role="img" aria-label="cœur"><path d="M12 21C4 15 2 10.500 3.500 7 5 3.500 9.500 3.500 12 7c2.500-3.500 7-3.500 8.500 0C22 10.500 20 15 12 21z" fill="#E5446D" stroke="#B3224F" stroke-width="1.800"/></svg> par Arnaud G. et Claude, évidemment.</p><p><button data-a="zero">Tout décocher et recommencer</button></p></div>
   <footer><button class="go" data-a="fermer">Retour à la piste</button></footer></article>`;
 }
 // vestiaire et famille
 function vestiaire(){ const z=$('carte'), neufP=ouverte!==98, haut=neufP?0:z.querySelector('.corps')?.scrollTop||0; if(neufP){ fermer(); ouverte=98; z.hidden=false; z.className='on'; blip(520,.08); blip(660,.1,.07) }
   const img=(g,h)=>g==='s'?des(h[3]):g==='e'?`<svg viewBox="0 0 170 70" aria-hidden="true">${ART.echarpe.s.split('#E5446D').join(h[3])}</svg>`:`<svg class="tete" viewBox="30 -4 160 112" aria-hidden="true">${teint(ART.hibou.s,h[3],porte('e')[3])}</svg>`;
-  const rayon=g=>`<h3>${HABITS[g].n}</h3><div class="rayon garde">${HABITS[g].l.map(h=>{ const mis=porte(g)===h, own=!h[2]||etat.a[g+h[0]]; return `<button class="tuile${own||solde()>=h[2]?'':' cher'}" data-h="${g}:${h[0]}" aria-pressed="${mis}">${img(g,h)}<b>${h[1]}</b><span>${mis?'Porté':own?'À toi':FLOC+h[2]}</span></button>` }).join('')}</div>`;
+  const rayon=g=>`<h3>${HABITS[g].n}</h3><div class="rayon garde">${HABITS[g].l.map(h=>{ const mis=porte(g)===h, own=!h[2]||etat.a[g+h[0]]; return `<button class="tuile${own||solde()>=h[2]&&!(h[4]>bouclees())?'':' cher'}" data-h="${g}:${h[0]}" aria-pressed="${mis}">${img(g,h)}<b>${h[1]}</b><span>${mis?'Porté':own?'À toi':h[4]>bouclees()?`Après ${pl(h[4],'étape')}`:FLOC+h[2]}</span></button>` }).join('')}</div>`;
   const P=petits();
-  z.innerHTML=`<article class="${neufP?'':'fixe'}" style="--pc:#F7C3D0"><header><small><span>Vestiaire</span><span class="nb bourse">${FLOC}${solde()}</span></small><h2>Habiller la chouette</h2><p id="mot" role="status">Attrape des flocons sur la piste. Chaque étape bouclée en rapporte 10.</p></header>
+  z.innerHTML=`<article class="${neufP?'':'fixe'}" style="--pc:#F7C3D0"><header><small><span>Vestiaire</span><span class="nb bourse">${FLOC}${solde()}</span></small><h2>Habiller la chouette</h2><p id="mot" role="status">Les flocons se méritent. Un geste coché en rapporte 5, une étape bouclée ${PRIME}.</p></header>
   <div class="corps">${rayon('b')}${rayon('e')}${rayon('s')}${a('0d0')?`<h3>Glisse</h3><p><button data-a="glisse">${etat.ski?'Prendre la luge':'Prendre les skis'}</button></p>`:''}
   <h3>Ta famille</h3>${P.length?`<div class="rayon">${P.map(i=>`<button class="tuile" data-nom="${i}">${des('bebe'+(i<0?2:i%5))}<b>${esc(nomDe(i)||'Sans prénom')}</b><span>${i<0?'Échauffement':i<13?'Étape '+(i+1):'Bonus'}</span></button>`).join('')}</div>`:'<p>Personne pour l’instant. L’échauffement de l’étape 1 prend deux minutes, et un œuf attend.</p>'}</div>
   <footer><button class="go" data-a="fermer">Retour à la piste</button></footer></article>`; z.querySelector('.corps').scrollTop=haut }
 function choisir(g,id){ const h=HABITS[g].l.find(h=>h[0]===id), k=g+id; let mot;
-  if(h[2]&&!etat.a[k]){ const m=h[2]-solde(); if(m>0){ blip(196,.12); $('mot').textContent=`Il te manque ${pl(m,'flocon')}. ${m>9?'Une étape bouclée, et c’est réglé.':'Ils traînent sur la piste.'}`; return }
+  if(h[2]&&!etat.a[k]){ if(h[4]>bouclees()){ blip(196,.12); $('mot').textContent=`Ceux-là ne s’achètent pas comme ça : il faut ${pl(h[4],'étape')} bouclée${h[4]>1?'s':''}. Tu en as ${bouclees()}.`; return } const m=h[2]-solde(); if(m>0){ blip(196,.12); $('mot').textContent=`Il te manque ${pl(m,'flocon')}. ${m>10?'Une étape bouclée, et c’est réglé.':m>5?'Deux gestes cochés, et c’est réglé.':'Un geste coché, et c’est réglé.'}`; return }
     etat.a[k]=1; etat.d+=h[2]; mot='Adopté ! Ça lui va bien.'; [784,988,1319].forEach((f,i)=>blip(f,.12,i*.07)) } else blip(660,.08);
   etat.h[g]=id; if(g==='s'&&a('0d0')&&!etat.ski){ etat.ski=1; mot='Elle remet ses skis, pour qu’on voie les bâtons.' }
   equiper(); garder(); majPiste(); vestiaire(); if(mot) $('mot').textContent=mot; $('carte').querySelector(`[data-h="${g}:${id}"]`)?.focus({preventScroll:true}) }
@@ -124,22 +131,23 @@ function nommer(i,apres){ const b=$('berceau'); if(b.open) return; const vieux=n
   b.querySelector('form').onsubmit=e=>{ e.preventDefault(); const v=c.value.trim(); if(v) etat.noms[i]=v; garder(); fin(); if(v){ bravo(vieux?`Va pour ${v} !`:`Bienvenue, ${v} !`); [1568,2093,1760,2349].forEach((f,q)=>blip(f,.07,q*.08)) } };
   T.g=T.d=T.s=0; if(!b.showModal){ const v=(prompt('Comment tu l’appelles ?',c.value)||'').trim().slice(0,14); b.innerHTML=''; if(v){ etat.noms[i]=v; garder() } return }
   b.showModal(); if(matchMedia('(pointer:fine)').matches) c.select(); else b.querySelector('.go').focus(); [1175,1568,1976].forEach((f,q)=>blip(f,.1,q*.09)) }
-let question=null, serie=[];
+let question=null, serie=[], sautees=0;   // sautees : étapes dépassées sans y toucher
 const tete=(ko)=>`<svg viewBox="0 0 220 232" aria-hidden="true">${ART[tenue(ko?'dodo':'hibou')].s}</svg>`;
 function demander(t,oui,non,siOui,siNon){ const h=$('hibou'); if(!h){ siOui(); return } question={siNon}; h.hidden=false; h.nextElementSibling.hidden=true;
   h.innerHTML=`${tete()}<div role="alertdialog" aria-label="La chouette te demande"><p>${t}</p><button class="go" data-r="1">${oui}</button> <button data-r="0">${non}</button></div>`;
   h.onclick=e=>{ const b=e.target.closest('[data-r]'); if(!b) return; question=null; h.hidden=true; h.nextElementSibling.hidden=false; +b.dataset.r?siOui():siNon() }; h.querySelector('button').focus({preventScroll:true}); blip(300,.12); blip(240,.16,.12); }
 function dire(t){ const h=$('hibou'); if(!h) return; h.hidden=false; h.innerHTML=`${tete()}<div role="status"><p>${t}</p></div>`; h.onclick=null }
-function decocher(ks,i){ for(const k of ks){ delete etat.c[k]; const e=$('c'+k); if(e) e.checked=false } garder(); majPiste(); pancarte(i); equiper() }
+function decocher(ks,i){ for(const k of ks){ delete etat.c[k]; if(etat.o['g'+k]){ delete etat.o['g'+k]; etat.f=Math.max(0,etat.f-vaut(k)) } const e=$('c'+k); if(e) e.checked=false } garder(); majPiste(); pancarte(i); equiper() }
 function fermer(){ if(ouverte<0) return; if(question){ const q=question; question=null; q.siNon(1) } congedie=ouverte; ouverte=-1; const z=$('carte'); z.hidden=true; z.className=''; $('jeu').focus({preventScroll:true}); }
 let tb; function bravo(t,duree=2200){ const b=$('bravo'); b.hidden=true; b.textContent=t.replace(/ ([!?:;])/g,'\u00a0$1').replace(/(\+\d+) /,'$1\u00a0'); void b.offsetWidth; b.hidden=false; clearTimeout(tb); tb=setTimeout(()=>b.hidden=true,duree); }
 $('carte').addEventListener('change',ev=>{ const k=ev.target.dataset.k; if(!k) return; const i=parseInt(k), h=$('hibou'); if(h&&!question) h.hidden=true;
   if(question){ ev.target.checked=!ev.target.checked; return }
   if(!ev.target.checked){ blip(330,.09); if(k===ECH){ ev.target.closest('.echauf').firstElementChild.outerHTML=des('oeuf'); $('ech').textContent='Le bébé est retourné dans son œuf.' } return decocher([k],i) }
   etat.c[k]=1; blip(660,.09); const t=performance.now(); serie=serie.filter(s=>t-s.t<6000); serie.push({k,t});
-  const fin=()=>{ garder(); majPiste(); pancarte(i); equiper() };
-  if(k===ECH){ fin(); const im=ev.target.closest('.echauf'); im.firstElementChild.outerHTML=des('bebe2'); $('ech').textContent='L’œuf a éclos.'; if(!etat.o.ech){ etat.o.ech=1; etat.f+=5; majPiste(); garder() } bravo('L’œuf a éclos ! +5 flocons'); [523,784,1047].forEach((f,q)=>blip(f,.14,q*.08)); if(!nomDe(-1)) setTimeout(()=>etat.c[ECH]&&nommer(-1),1700); return }
-  const boucle=()=>{ if(!fini(i)||etat.o['e'+i]) return fin(); demander(`Avant de boucler l’étape, regarde-moi dans les yeux. ${CHOUETTE[i][1]}`,'Oui, juré','Euh… non',()=>{ etat.o['e'+i]=1; delete etat.j[i]; const prime=!etat.o['f'+i]; if(prime){ etat.o['f'+i]=1; etat.f+=10 } fin(); bravo((i<13?`Étape ${i+1} bouclée !`:'Bonus bouclé !')+(prime?' +10 flocons':'')); if(!nomDe(i)) setTimeout(()=>fini(i)&&nommer(i),2300); [523,659,784,1047].forEach((f,q)=>blip(f,.16,q*.09)); fete(i) },m=>{ decocher([k],i); if(!m) dire('Merci de ta franchise. La case t’attend, et moi aussi.') }) };
+  const fin=()=>{ let g=0; if(etat.c[k]&&!etat.o['g'+k]){ etat.o['g'+k]=1; etat.f+=g=vaut(k) } if(etat.lien&&etat.lien.k===k) delete etat.lien; const lk=ev.target.closest('label').nextElementSibling; if(lk&&lk.matches('.faire')) lk.remove();
+    if(etat.rdv&&etat.rdv.k===k){ delete etat.rdv; bravo('Rendez-vous tenu ! +'+(g||5)+' flocons') } else if(g) bravo(`+${g} flocons`,1300); garder(); majPiste(); pancarte(i); equiper() };
+  if(k===ECH){ fin(); const im=ev.target.closest('.echauf'); im.firstElementChild.outerHTML=des('bebe2'); $('ech').textContent='L’œuf a éclos.'; etat.o.ech=1; garder(); bravo('L’œuf a éclos ! +5 flocons'); [523,784,1047].forEach((f,q)=>blip(f,.14,q*.08)); if(!nomDe(-1)) setTimeout(()=>etat.c[ECH]&&nommer(-1),1700); return }
+  const boucle=()=>{ if(!fini(i)||etat.o['e'+i]) return fin(); demander(`Avant de boucler l’étape, regarde-moi dans les yeux. ${CHOUETTE[i][1]}`,'Oui, juré','Euh… non',()=>{ etat.o['e'+i]=1; delete etat.j[i]; const prime=!etat.o['f'+i]; if(prime){ etat.o['f'+i]=1; etat.f+=PRIME } fin(); sautees=0; bravo((i<13?`Étape ${i+1} bouclée !`:'Bonus bouclé !')+(prime?` +${PRIME} flocons`:'')); if(!nomDe(i)) setTimeout(()=>fini(i)&&nommer(i),2300); [523,659,784,1047].forEach((f,q)=>blip(f,.16,q*.09)); fete(i) },m=>{ decocher([k],i); if(!m) dire('Merci de ta franchise. La case t’attend, et moi aussi.') }) };
   const lot=LOTS[k];
   if(lot&&!etat.o[k]) return demander(lot.q,'Oui, promis','Pas encore',()=>{ etat.o[k]=1; serie=[]; fin(); bravo(lot.t); [392,523,659,784].forEach((f,q)=>blip(f,.18,q*.1)); fete(i); boucle() },m=>{ decocher([k],i); if(!m) dire(`Fais-le, puis reviens : il y a ${lot.n} à gagner.`) });
   if(fini(i)&&!etat.o['e'+i]) return boucle();
@@ -147,9 +155,34 @@ $('carte').addEventListener('change',ev=>{ const k=ev.target.dataset.k; if(!k) r
   fin(); });
 function partir(){ const i=ouverte, go=()=>{ fermer(); auto=true; bloque=false };
   if(i<0||i>=N||nD(i)||etat.o['p'+i]) return go();
-  const fac=i>11; demander(CHOUETTE[i][0],'Je m’y mets',fac?'Je passe':'Plus tard, promis',()=>dire('Voilà. Commence par la première case, elle est souvent la plus utile.'),m=>{ if(!fac){ etat.j[i]=1; etat.o['p'+i]=1; pancarte(i); garder() } if(!m){ if(!fac) bravo('Promesse notée.'); go() } }) }
+  const fac=i>11; demander(CHOUETTE[i][0],'Je m’y mets',fac?'Je passe':'Plus tard, promis',()=>dire('Voilà. Commence par la première case, elle est souvent la plus utile.'),m=>{ if(!fac){ etat.j[i]=1; etat.o['p'+i]=1; pancarte(i); garder() } if(m) return; if(!fac&&!(etat.rdv&&etat.rdv.t>Date.now())&&!etat.o.sansdate) return proposer(i?i+'d0':etat.c[ECH]?'0d0':ECH,go); if(!fac) bravo('Promesse notée.'); go() }) }
+// de retour d'un site : « alors, c'est fait ? »
+function retourLien(){ const l=etat.lien; if(!l||question||!joue||document.hidden||$('berceau').open) return; const i=parseInt(l.k); if(etat.c[l.k]){ delete etat.lien; return } if(ouverte!==i||Date.now()-l.t<6000) return; delete etat.lien; garder();
+  const oui=()=>{ const e=$('c'+l.k); if(e&&!e.checked) e.click() }; if(LOTS[l.k]&&!etat.o[l.k]) return oui();
+  demander(`Te revoilà ! Alors, ${LIENS[l.k][0]}, c’est fait ?`,'Oui, c’est fait','Pas encore',oui,m=>{ if(!m) dire('Pas grave. Le lien est toujours là, et moi aussi.') }) }
+document.addEventListener('visibilitychange',()=>setTimeout(retourLien,350));
+
+// ---- un seul geste, un rendez-vous dans l'agenda (fichier .ics fabriqué sur place, rien n'est envoyé)
+const JOURS=['dimanche','lundi','mardi','mercredi','jeudi','vendredi','samedi'], heure=d=>d.getHours()+' h'+(d.getMinutes()?' '+d.getMinutes():''), quand=t=>{ const d=new Date(t), j0=new Date(); j0.setHours(0,0,0,0); const n=Math.floor((new Date(d).setHours(0,0,0,0)-j0)/864e5+.5); return (n===0?(d.getHours()>17?'ce soir':'aujourd’hui'):n===1?'demain':`${JOURS[d.getDay()]} ${d.getDate()}`)+' à '+heure(d) };
+function creneaux(){ const m=Date.now()+36e5, le=(j,h,mn=0)=>{ const d=new Date(); d.setHours(h,mn,0,0); while(d<m||j!==null&&d.getDay()!==j) d.setDate(d.getDate()+1); return +d }; return [...new Set([le(null,20,30),le(6,10),le(0,17)])].sort((a,b)=>a-b) }
+const maj1=t=>t[0].toUpperCase()+t.slice(1);
+function prendreRdv(k,t,agenda){ etat.rdv={k,t}; etat.j[parseInt(k)]=1; garder(); if(!agenda) return;
+  const z=(n,l=2)=>String(n).padStart(l,'0'), loc=d=>`${d.getFullYear()}${z(d.getMonth()+1)}${z(d.getDate())}T${z(d.getHours())}${z(d.getMinutes())}00`, utc=new Date().toISOString().replace(/[-:]|\.\d+/g,''), prop=s=>s.replace(/\\/g,'\\\\').replace(/([,;])/g,'\\$1');
+  const plie=s=>{ const E=new TextEncoder(); let o='', l=0; for(const c of s){ const n=E.encode(c).length; if(l+n>72){ o+='\r\n '; l=1 } o+=c; l+=n } return o };
+  const site='https://rangement.arnaudguillard.com/', ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Le grand rangement d’hiver//FR','CALSCALE:GREGORIAN','METHOD:PUBLISH','BEGIN:VEVENT',`UID:${Date.now()}-${k}@rangement.arnaudguillard.com`,`DTSTAMP:${utc}`,`DTSTART:${loc(new Date(t))}`,`DTEND:${loc(new Date(t+18e5))}`,`SUMMARY:${prop('Chouette : '+texte(k))}`,`DESCRIPTION:${prop('Un seul geste, et la famille mange. '+(LIENS[k]?LIENS[k][1]+' puis ':'')+site)}`,`URL:${site}`,'BEGIN:VALARM','ACTION:DISPLAY',`DESCRIPTION:${prop(texte(k))}`,'TRIGGER:-PT10M','END:VALARM','END:VEVENT','END:VCALENDAR'].map(plie).join('\r\n')+'\r\n';
+  const l=document.createElement('a'); l.href=URL.createObjectURL(new Blob([ics],{type:'text/calendar;charset=utf-8'})); l.download='rendez-vous-chouette.ics'; document.body.append(l); l.click(); l.remove(); setTimeout(()=>URL.revokeObjectURL(l.href),20000) }
+let ch=null; const tirer=()=>{ const K=aFaire().slice(0,3); return {K,k:K[0],C:creneaux(),t:creneaux()[0]} };
+function blocRdv(change){ const r=etat.rdv; if(r&&!etat.c[r.k]&&!change&&r.t>Date.now()) return `<div class="rdv"><h3>Ton rendez-vous</h3><p><b>${texte(r.k)}</b>, ${quand(r.t)}.</p><p class="choix"><button data-rdv="agenda">Remettre dans l’agenda</button><button data-rdv="changer">Changer</button></p></div>`;
+  if(!ch||!ch.K.length||ch.K.some(k=>etat.c[k])) ch=tirer(); if(!ch.K.length) return '';
+  return `<div class="rdv"><h3>Un seul geste, pas treize</h3><p>Choisis-en un, et dis-moi quand. Le reste attendra.</p><div class="choix col" role="group" aria-label="Quel geste">${ch.K.map(k=>`<button data-rk="${k}" aria-pressed="${k===ch.k}">${texte(k)}</button>`).join('')}</div><div class="choix" role="group" aria-label="Quand">${ch.C.map(t=>`<button data-rt="${t}" aria-pressed="${t===ch.t}">${maj1(quand(t))}</button>`).join('')}</div><button class="go" data-rdv="prendre">Mettre dans mon agenda</button><p class="petit">Télécharge un fichier .ics à ouvrir avec ton agenda. Rien n’est envoyé nulle part.</p></div>` }
+function clicRdv(b){ const D=b.dataset; let change=false; if(D.rk) ch.k=D.rk; else if(D.rt) ch.t=+D.rt; else if(D.rdv==='prendre'){ prendreRdv(ch.k,ch.t,1); bravo('C’est noté. Je ne lâche rien.'); [523,659,784].forEach((f,q)=>blip(f,.14,q*.09)); pancarte(parseInt(ch.k)) } else if(D.rdv==='agenda') prendreRdv(etat.rdv.k,etat.rdv.t,1); else change=true;
+  if(D.rk||D.rt){ change=true; blip(660,.07) } const z=$('blocrdv'); z.innerHTML=blocRdv(change); if(D.rdv) z.parentNode.scrollTop=0; (D.rk&&z.querySelector(`[data-rk="${D.rk}"]`)||D.rt&&z.querySelector(`[data-rt="${D.rt}"]`)||z.querySelector('button'))?.focus({preventScroll:true}) }
+// « plus tard, promis » : la première fois, on demande quand
+function proposer(k,suite){ const h=$('hibou'), C=creneaux(), clore=()=>{ question=null; h.hidden=true; h.nextElementSibling.hidden=false }; question={siNon:()=>{}}; h.hidden=false; h.nextElementSibling.hidden=true;
+  h.innerHTML=`${tete()}<div role="alertdialog" aria-label="Prendre rendez-vous"><p>Un « plus tard » sans date, c’est un « jamais ». ${texte(k)}, quand ?</p>${C.map(t=>`<button data-q="${t}">${maj1(quand(t))}</button>`).join(' ')} <button data-q="0">Sans date</button></div>`;
+  h.onclick=e=>{ const b=e.target.closest('[data-q]'); if(!b) return; const t=+b.dataset.q; clore(); if(t){ prendreRdv(k,t,1); bravo('C’est noté. Le rappel va dans ton agenda.',2600) } else { etat.o.sansdate=1; bravo('Promesse notée. Mal, mais notée.') } suite() }; h.querySelector('button').focus({preventScroll:true}); blip(392,.12) }
 let zero=0;
-$('carte').addEventListener('click',ev=>{ const w=ev.target.closest('[data-va]'); if(w) return aller(+w.dataset.va); const hb=ev.target.closest('[data-h]'); if(hb) return choisir(...hb.dataset.h.split(':')); const nm=ev.target.closest('[data-nom]'); if(nm) return nommer(+nm.dataset.nom); const b=ev.target.closest('[data-a]'); if(!b) return; const a=b.dataset.a;
+$('carte').addEventListener('click',ev=>{ const li=ev.target.closest('[data-lien]'); if(li){ etat.lien={k:li.dataset.lien,t:Date.now()}; garder(); return } const rb=ev.target.closest('[data-rk],[data-rt],[data-rdv]'); if(rb) return clicRdv(rb); const w=ev.target.closest('[data-va]'); if(w) return aller(+w.dataset.va); const hb=ev.target.closest('[data-h]'); if(hb) return choisir(...hb.dataset.h.split(':')); const nm=ev.target.closest('[data-nom]'); if(nm) return nommer(+nm.dataset.nom); const b=ev.target.closest('[data-a]'); if(!b) return; const a=b.dataset.a;
   if(a==='fermer') fermer(); if(a==='suite') partir(); if(a==='infos') infos(); if(a==='glisse'){ chausser(); vestiaire() }
   if(a==='zero'){ if(!zero){ zero=1; b.textContent='Sûr ? Appuie encore pour tout effacer'; return; } zero=0; etat=neuf(); equiper(); garder(); majPiste(); fermer(); aller(-1); for(let i=0;i<N;i++) pancarte(i); } });
 $('piste').addEventListener('click',ev=>{ const b=ev.target.closest('button'); if(!b) return; if('liste' in b.dataset) return ouverte===97?fermer():liste(); aller(+b.dataset.i) });
@@ -159,17 +192,17 @@ const chausser=()=>{ etat.ski=etat.ski?0:1; equiper(); garder() };
 // retour : on reprend là où ça compte, sans relire l'introduction
 let direct=-1;
 if(Object.values(etat.c).some(Boolean)||Object.keys(etat.vu).length){
-  const P=petits(), g=Object.values(etat.c).filter(Boolean).length, j=etat.la?Math.floor((Date.now()-etat.la)/864e5):0, I=[...ETAPES.keys()].slice(0,13), cours=I.find(i=>nD(i)&&!fini(i)), promis=I.find(i=>etat.j[i]&&!fini(i)); direct=cours??promis??I.find(i=>!fini(i))??-1;
+  const P=petits(), g=Object.values(etat.c).filter(Boolean).length, j=etat.la?Math.floor((Date.now()-etat.la)/864e5):0, I=[...ETAPES.keys()].slice(0,13), cours=I.find(i=>nD(i)&&!fini(i)), promis=I.find(i=>etat.j[i]&&!fini(i)); const rv=etat.rdv&&!etat.c[etat.rdv.k]?etat.rdv:null; direct=rv?parseInt(rv.k):etat.lien&&!etat.c[etat.lien.k]?parseInt(etat.lien.k):cours??promis??I.find(i=>!fini(i))??-1;
   const noms=P.map(nomDe).filter(Boolean), qui=noms.length?noms.slice(-2).join(' et '):'', temps=j<1?'':j<2?'Ça faisait un jour.':j<30?`Ça faisait ${j} jours.`:`${j} jours sans nouvelles. J’ai compté.`;
   const attend=P.length?(qui?`${esc(qui)} ${noms.length>1?'t’attendaient':'t’attendait'} dans la luge.`:`${P.length>1?'Les petits t’attendaient':'Ton bébé t’attendait'} dans la luge.`):'La luge est encore vide, et l’œuf commence à avoir froid.';
-  const geste=direct<0?'':ETAPES[direct].d.find((_,k)=>!etat.c[direct+'d'+k]);
+  const geste=direct<0?'':rv?texte(rv.k):ETAPES[direct].d.find((_,k)=>!etat.c[direct+'d'+k]);
   const box=$('accueil').firstElementChild; box.classList.add('retour');
   box.innerHTML=`<h1>Te revoilà !</h1><p class="sous">${temps} ${attend}</p>${P.length?`<div class="nichee">${P.map(i=>`<span>${des('bebe'+(i<0?2:i%5))}<b>${esc(nomDe(i)||'à nommer')}</b></span>`).join('')}</div>`:''}
   <p>${pl(P.length,'bébé')} à bord, ${pl(g,'geste')} fait${g>1?'s':''}, ${pl(solde(),'flocon')} à dépenser.</p>
-  ${direct<0?`<div class="reprise"><small>Tout est bouclé</small><h2>Il ne reste que la routine</h2><p>Huit gestes par trimestre, au bout de la piste. Le reste du temps, profite de la neige.</p></div>`:`<div class="reprise" style="--pc:${CH[chap(direct)][2]}"><small>${cours!==undefined?'Tu en étais là':promis!==undefined?'Tu m’avais promis':'La suite'} · étape ${direct+1} sur 13 · ≈ ${DUREES[direct]}</small><h2>${ETAPES[direct].t}</h2><p>${nD(direct)?'Prochain geste':'Premier geste'} : ${geste}</p></div>`}
+  ${direct<0?`<div class="reprise"><small>Tout est bouclé</small><h2>Il ne reste que la routine</h2><p>Huit gestes par trimestre, au bout de la piste. Le reste du temps, profite de la neige.</p></div>`:`<div class="reprise" style="--pc:${CH[chap(direct)][2]}"><small>${rv?(rv.t>Date.now()?`Rendez-vous ${quand(rv.t)}`:`On avait rendez-vous ${JOURS[new Date(rv.t).getDay()]}`):cours===direct?'Tu en étais là':promis===direct?'Tu m’avais promis':'La suite'} · étape ${direct+1} sur 13 · ≈ ${DUREES[direct]}</small><h2>${ETAPES[direct].t}</h2><p>${rv?'Le geste choisi':nD(direct)?'Prochain geste':'Premier geste'} : ${geste}</p></div>`}
   <div class="bas">${direct<0?'<button class="go" id="jouer">Chausser les skis</button>':`<button class="go" id="reprendre">Reprendre l’étape ${direct+1}</button><button id="jouer">Juste skier</button>`}</div>
   ${box.querySelector('.pdf').outerHTML}`;
-  if(direct>=0) $('reprendre').onclick=()=>{ $('jouer').onclick(); aller(direct) } }
+  if(direct>=0) $('reprendre').onclick=()=>{ $('jouer').onclick(); aller(direct); setTimeout(retourLien,1200) } }
 $('jouer').onclick=()=>{ joue=true; $('accueil').hidden=true; $('haut').hidden=$('piste').hidden=false; $('pad').className=''; majPiste(); equiper(); regler(etat.son??0,true); $('jeu').focus(); if(!GL){ ouvrir(0) } };
 $('pad').className='off';
 
@@ -337,7 +370,7 @@ pancarte=i=>{ pancarteDessin(i); const o=decoupe('pan'+i,true); const vieux=drap
 
 // flocons à attraper et pubs à renverser
 const flocons=[], pubs=[];
-for(let i=0;i<=N;i++){ const x0=stX(i)-PAS, a=i===0?11:PAS*.27, b=PAS*.72; for(let j=0;j<5;j++){ const x=x0+lerp(a,b,j/4), m=plan('flocon',.62), h=j===2?2.2:j%2?1.75:1.05; m.geometry=m.geometry.clone(); m.geometry.center(); m.position.set(x,sol(x)+h,.22); S.add(m); flocons.push({m,x,y:sol(x)+h,pris:0,ph:j}) }
+for(let i=0;i<=N;i++){ const x0=stX(i)-PAS, a=i===0?11:PAS*.27, b=PAS*.72; for(const j of i%3===2?[]:i%3?[2]:[1]){ const x=x0+lerp(a,b,j/4), m=plan('flocon',.62), h=j===2?2.2:j%2?1.75:1.05; m.geometry=m.geometry.clone(); m.geometry.center(); m.position.set(x,sol(x)+h,.22); S.add(m); flocons.push({m,x,y:sol(x)+h,pris:0,ph:j}) }
   if(i>0){ const x=x0+PAS*(.62+.1*(i%2)); const q=poser('pub'+(i%4+1),x,.1,.62,{s:9,raide:120}); q.pub=1; q.ko=0; pubs.push(q) } }
 
 // jumeaux : le début de la piste est recopié à la fin, pour que le tour s'enchaîne sans coupure
@@ -402,7 +435,7 @@ function taille(){ const w=innerWidth,h=innerHeight; GL.setSize(w,h,false); cam.
 function boucler(){ x-=L; y-=D; for(const p of trace){ p[0]-=L; p[1]-=D } cx-=L; cy-=D; for(const f of fl) f.x-=L; for(const c of cf){ c.x-=L; c.y-=D }
   for(const p of pieces){ if(p.jumeau){ p.a=p.jumeau.a; p.v=p.jumeau.v; p.jumeau.a=-1.62; p.jumeau.v=0 } else if(p.x<L-24&&!p.fige){ p.a=-1.62; p.v=0 } if(p.pub) p.ko=0 }
   for(const f of flocons) if(f.x<L-24) f.pris=f.jumeau?f.jumeau.pris:0; for(const f of flocons) if(f.x>L-24) f.pris=0;
-  etat.tour=(etat.tour||1)+1; const g=etat.vu[GEANT]; etat.vu={[GEANT]:g}; let r=0; for(let i=0;i<N;i++) if(fini(i)) etat.vu[i]=1; else { r++; delete etat.o['p'+i] }
+  etat.sal=0; etat.tour=(etat.tour||1)+1; const g=etat.vu[GEANT]; etat.vu={[GEANT]:g}; let r=0; for(let i=0;i<N;i++) if(fini(i)) etat.vu[i]=1; else { r++; delete etat.o['p'+i] }
   ou=0; bravo(r?`Tour ${etat.tour} ! Je t’arrête là où il reste à faire.`:`Tour ${etat.tour}, tout est fait : profite !`); [392,494,587,784].forEach((f,i)=>blip(f,.2,i*.1)); garder() }
 // tas de neige du départ : on ne part à gauche qu'après avoir atteint l'étape 7 une première fois
 const VERROU=6, tas=plan('tas',1), MUR=2.4; tas.position.set(-.75,sol(-.75)-.12,.12); S.add(tas); let cogne=0;
@@ -414,7 +447,7 @@ function reculer(){ x+=L; y+=D; for(const p of trace){ p[0]+=L; p[1]+=D } cx+=L;
   etat.tour=Math.max(1,(etat.tour||1)-1); ou=lieu(x); garder() }
 // une étape laissée derrière soi, et la famille a faim
 let passe=Math.floor((x-3.2-X0)/PAS), affame=0, occupe=0;
-function faim(){ const q=Math.floor((x-3.2-X0)/PAS); if(q===passe) return; const suit=q===passe+1&&v>0; passe=q; if(!suit||q<0||q>11||fini(q)) return; const P=petits(); if(!P.length) return;
+function faim(){ const q=Math.floor((x-3.2-X0)/PAS); if(q===passe) return; const suit=q===passe+1&&v>0; passe=q; if(!suit||q<0||q>11||fini(q)) return; if(++sautees%3) return; const P=petits(); if(!P.length) return;
   const i=P[affame++%P.length], b=bebes.find(b=>b.i===i), nom=nomDe(i); bravo(`Attention, ${nom||'ton bébé'} va mourir de faim si tu ne remplis pas les étapes !`,4200); occupe=temps+3.8; if(b) b.hop=1; [988,784,587].forEach((f,k)=>blip(f,.16,k*.15)) }
 function pas(dt){
   let ac=0; const dir=(T.d-T.g)||(Math.abs(molette)>.3?Math.sign(molette):0)||(auto?1:0);
@@ -432,7 +465,7 @@ function pas(dt){
   if(saut>0){ saut-=dt; if(joue&&!air){ vy=7.6+Math.max(0,pente(x)*v)*.6; air=true; y+=.02; saut=0; blip(430,.12); blip(620,.1,.05) } else if(joue&&air&&!salto&&y-sol(x)>.55){ salto=6.2832; vrille=1; saut=0; blip(880,.14) } }
   if(joue) faim();
   const s=sol(x);
-  if(air){ vy-=19*dt; if(T.s&&vy<-1.7&&a('10d1')) vy=-1.7; y+=vy*dt; if(y<=s){ y=s; air=false; if(vy<-3){ jeter(x,y+.1,.5,9,['#fff','#BFE3F3'],3); blip(150,.07) } vy=0; if(vrille){ if(salto<=1.2){ etat.f+=3; $('nF').textContent=solde(); bravo('Salto ! +3 flocons'); jeter(x,y+1.2,.5,26,CS,6); sonSalto(); if(bebes.some(b=>b.la)) setTimeout(()=>piou(4),650) } else { blip(196,.16); blip(147,.24,.1) } vrille=0; salto=0 } } }
+  if(air){ vy-=19*dt; if(T.s&&vy<-1.7&&a('10d1')) vy=-1.7; y+=vy*dt; if(y<=s){ y=s; air=false; if(vy<-3){ jeter(x,y+.1,.5,9,['#fff','#BFE3F3'],3); blip(150,.07) } vy=0; if(vrille){ if(salto<=1.2){ const gs=(etat.sal=(etat.sal||0)+1)<4; if(gs) etat.f++; $('nF').textContent=solde(); bravo(gs?'Salto ! +1 flocon':'Salto !'); jeter(x,y+1.2,.5,26,CS,6); sonSalto(); if(bebes.some(b=>b.la)) setTimeout(()=>piou(4),650) } else { blip(196,.16); blip(147,.24,.1) } vrille=0; salto=0 } } }
   else { const vs=pente(x)*v; const s2=sol(x+v*dt*2); if(v>5&&vs>1.3&&s2<s+vs*dt*2-.012){ air=true; vy=vs*1.15 } y=s }
   if(!air&&Math.abs(v)>5.5&&Math.random()<dt*16) jeter(x-Math.sign(v)*.8,y+.05,.4,1,['#fff'],2.2);
   // flocons, pubs
