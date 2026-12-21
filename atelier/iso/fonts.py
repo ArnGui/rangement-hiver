@@ -1,5 +1,5 @@
 import base64
-A='/home/claude/hiver/node_modules/@fontsource/'
+import pathlib; A=str(pathlib.Path(__file__).resolve().parents[1]/'node_modules/@fontsource')+'/'
 def face(f,p,w):
     s=''
     for sub,ur in (('latin-ext','U+0100-02FF,U+1E00-1EFF'),('latin','U+0000-00FF,U+0152-0153,U+2010-2027,U+20AC,U+2212')):

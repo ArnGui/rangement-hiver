@@ -110,7 +110,6 @@ TRI=[("A","Alléger",["Repérer les plus gros dossiers avec WizTree† (Mac : *G
 ("B","Disques, clés et nuages",["Les numéroter, et tenir une liste : numéro, contenu, date","Récupérer tes fichiers chez Google (takeout.google.com), OneDrive et Dropbox","Supprimer les vieux liens de partage publics","Chiffrer les disques qui voyagent avec *VeraCrypt*","Chiffrer puis réinitialiser un appareil avant de le donner"])]
 PAP=[("A","Papiers",["Télécharger les documents des espaces clients : paie, impôts, relevés","Garder les originaux des actes, diplômes et documents notariés","Broyer ceux dont la durée est passée","Noter dans l'agenda l'expiration de la carte d'identité et du passeport"]),
 ("B","Photos",["Récupérer celles de Google Photos (takeout.google.com) ou d'iCloud","Un dossier par année, puis un par événement : 2027-02_Neige-Aubrac","Installer *digiKam* pour trier et repérer les doublons","Garder une photo par scène, pas la rafale","Imprimer les 50 préférées de l'année"])]
-import sys; sys.path.insert(0,'/home/claude/hiver/riso')
-import importlib.util
-sp=importlib.util.spec_from_file_location('old','/home/claude/hiver/riso/content.py'); old=importlib.util.module_from_spec(sp); sp.loader.exec_module(old)
+import importlib.util,pathlib
+sp=importlib.util.spec_from_file_location('old',pathlib.Path(__file__).resolve().parents[1]/'riso/content.py'); old=importlib.util.module_from_spec(sp); sp.loader.exec_module(old)
 TOOLS,AUTO,ROUT,PROJ,NAMES,KEEP,SRC=old.TOOLS,old.AUTO,old.ROUT,old.PROJ,old.NAMES,old.KEEP,old.SRC

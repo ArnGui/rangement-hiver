@@ -7,7 +7,10 @@ def serve(d,port):
     v=http.server.ThreadingHTTPServer(('127.0.0.1',port),functools.partial(H,directory=d)); threading.Thread(target=v.serve_forever,daemon=True).start()
 os.makedirs('/tmp/vieux',exist_ok=True)
 for f in ('art.js','data.js','fonts.css','three.min.js'): os.system(f'cp site/{f} /tmp/vieux/')
-os.system('cp jeu_v7.js /tmp/vieux/jeu.js; cp index_v7.html /tmp/vieux/index.html')
+# Version de référence : celle d'avant « chargement et fluidité » (commit bae76b2). Autre version : VIEUX=<commit> python3 e21.py
+V=os.environ.get('VIEUX','9ff42ae')
+for f in ('jeu.js','index.html'):
+    if os.system(f'git show {V}:public/{f} > /tmp/vieux/{f}'): raise SystemExit(f'Version {V} introuvable dans git')
 serve('site',8201); serve('/tmp/vieux',8202)
 with sync_playwright() as q:
     b=q.chromium.launch(args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist'])

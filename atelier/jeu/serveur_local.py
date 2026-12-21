@@ -1,6 +1,7 @@
-import http.server,re
+import http.server,re,pathlib
+PUBLIC=pathlib.Path(__file__).resolve().parents[2]/'public'  # public/ du dépôt
 H={}
-for l in open('depot/public/_headers').read().splitlines()[1:]:
+for l in open(PUBLIC/'_headers').read().splitlines()[1:]:
     k,v=l.strip().split(': ',1); H[k]=v
 class S(http.server.SimpleHTTPRequestHandler):
     def __init__(s,*a): super().__init__(*a,directory='site')
