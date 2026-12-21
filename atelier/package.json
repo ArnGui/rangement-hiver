@@ -1,0 +1,27 @@
+{
+  "name": "hiver",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@fontsource/alegreya-sans": "^5.3.1",
+    "@fontsource/alegreya-sans-sc": "^5.3.1",
+    "@fontsource/atkinson-hyperlegible-mono": "^5.3.1",
+    "@fontsource/atkinson-hyperlegible-next": "^5.3.1",
+    "@fontsource/caveat-brush": "^5.3.1",
+    "@fontsource/delicious-handrawn": "^5.3.1",
+    "@fontsource/gaegu": "^5.3.1",
+    "@fontsource/josefin-sans": "^5.3.1",
+    "@fontsource/londrina-solid": "^5.3.1",
+    "@fontsource/mansalva": "^5.3.1",
+    "p5": "^1.11.13",
+    "p5.brush": "^1.1.4",
+    "roughjs": "^4.6.6"
+  }
+}

@@ -3,7 +3,7 @@
 Un petit jeu de ski en papier découpé pour ranger sa vie numérique. Édition 2026-2027.
 
 - Aucun compte, aucun cookie, aucun pistage : les coches restent dans le navigateur.
-- Aucune étape de construction : tout est dans `public/`.
+- Aucune étape de construction pour le site : tout est dans `public/`. Les sources des dessins, des textes et du PDF sont dans `atelier/`.
 
 ## Modifier
 
@@ -13,6 +13,8 @@ Un petit jeu de ski en papier découpé pour ranger sa vie numérique. Édition 
 | `public/art.js` | Dessins (SVG) |
 | `public/jeu.js` | Règles, décor, sons |
 | `public/guide/` | Le guide en PDF |
+
+`art.js`, `data.js` et `fonts.css` sont fabriqués par les scripts d'`atelier/jeu` : modifier plutôt les scripts, voir `atelier/LISEZ-MOI.md`.
 
 ## Essayer chez soi
 
