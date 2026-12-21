@@ -1503,108 +1503,537 @@ for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => {
   if (doigtPose) { doigtPose = null; touches.d = touches.g = 0; }
 });
 
-// ---------- monde en papier ----------
-let GL=null; try{ GL=new THREE.WebGLRenderer({canvas:$('jeu'),antialias:(devicePixelRatio||1)<1.75}); }catch(e){}
-let toucher=()=>false, fete=()=>{}, pancarte=()=>{}, aller=i=>{ fermer(); ouvrir(borne(i,0,NB_ETAPES)) };
-const signalerPret=()=>{ document.body.dataset.pret=1 };
-if(GL) monde(); else { signalerPret(); const p=document.createElement('p'); p.textContent='Ton navigateur ne peut pas afficher la piste en 3D, mais toutes les étapes restent accessibles avec les cubes en bas.'; p.style.cssText='position:fixed;top:70px;left:20px;max-width:340px;z-index:-1'; document.body.append(p); }
+// ---------- 7. Monde en papier (décor 3D) ----------
+//
+// Le décor est dessiné avec Three.js, une bibliothèque libre de 3D pour
+// le web. Le principe : des découpes de papier (les dessins SVG de art.js)
+// posées debout sur une piste pliée, comme un livre animé. Les pièces sont
+// couchées au loin et se relèvent quand la chouette approche.
+//
+// Vocabulaire de Three.js utilisé ici :
+//   scène       tout ce qui existe dans le monde 3D
+//   caméra      l'œil qui la regarde
+//   maillage    (Mesh) une forme + un matériau : une découpe, le sol...
+//   texture     une image collée sur une forme
+//   groupe      (Group) un conteneur qui déplace plusieurs objets ensemble
 
-function monde(){
-// qualité : 0 pleine, puis de plus en plus légère ; jamais plus de 3,7 millions de pixels, même en 4K
-const CLQ='grand-rangement-qualite', FINESSE=[2,1.4,1,.75]; let niveau=0; try{ niveau=borne(+localStorage.getItem(CLQ)||0,0,3) }catch(e){}
-const densite=()=>Math.min(devicePixelRatio||1,FINESSE[niveau],Math.sqrt(3.7e6/(innerWidth*innerHeight||1)));
-GL.setPixelRatio(densite()); GL.shadowMap.autoUpdate=false; GL.shadowMap.enabled=true; GL.shadowMap.type=THREE.PCFSoftShadowMap;
-const S=new THREE.Scene(); S.background=new THREE.Color('#CDEBEA');
-const cam=new THREE.PerspectiveCamera(34,1,.1,90);
-const amb=new THREE.AmbientLight('#eaf3ff',2.55); S.add(amb);
-const sun=new THREE.DirectionalLight('#fff3df',1.35); sun.castShadow=true; sun.shadow.mapSize.set(2048,2048); const sc=sun.shadow.camera; sc.left=-20; sc.right=20; sc.top=16; sc.bottom=-15; sc.near=1; sc.far=60; sun.shadow.bias=-.0006; sun.shadow.normalBias=.03; sun.shadow.radius=5; S.add(sun,sun.target);
+// Le moteur de rendu. Sans WebGL (vieil appareil), GL reste vide et le jeu
+// se joue avec les cartes seules. L'anticrénelage (bords lisses) coûte cher :
+// on s'en passe sur les écrans très denses, où il ne se voit pas.
+let GL = null;
+try { GL = new THREE.WebGLRenderer({ canvas: $('jeu'), antialias: (devicePixelRatio || 1) < 1.75 }); } catch (e) {}
 
-// papier : grain et lignes de cahier Seyès
-const grain=document.createElement('canvas'); grain.width=grain.height=256; { const g=grain.getContext('2d'), d=g.createImageData(256,256); for(let i=0;i<d.data.length;i+=4){ const v=215+Math.random()*40; d.data[i]=d.data[i+1]=d.data[i+2]=v; d.data[i+3]=60 } g.putImageData(d,0,0); g.globalAlpha=.10; g.strokeStyle='#7a6a70'; for(let i=0;i<90;i++){ const x=Math.random()*256,y=Math.random()*256,a=Math.random()*6; g.beginPath(); g.moveTo(x,y); g.lineTo(x+Math.cos(a)*9,y+Math.sin(a)*9); g.stroke() } }
-const tex=(c,rep)=>{ const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; t.anisotropy=8; if(rep) t.wrapS=t.wrapT=THREE.RepeatWrapping; return t };
-function seyes(fond,lig,gros,marge){ const c=document.createElement('canvas'); c.width=c.height=512; const g=c.getContext('2d'); g.fillStyle=fond; g.fillRect(0,0,512,512);
-  g.strokeStyle=lig; g.lineWidth=1.4; for(let y=0;y<16;y++){ g.beginPath(); g.moveTo(0,y*32+.5); g.lineTo(512,y*32+.5); g.stroke() }
-  g.strokeStyle=gros; g.lineWidth=2.4; for(let i=0;i<4;i++){ g.beginPath(); g.moveTo(0,i*128+1); g.lineTo(512,i*128+1); g.moveTo(i*128+1,0); g.lineTo(i*128+1,512); g.stroke() }
-  g.globalCompositeOperation='multiply'; g.fillStyle=g.createPattern(grain,'repeat'); g.fillRect(0,0,512,512); return tex(c,true) }
-const mat=(o)=>new THREE.MeshLambertMaterial(o);
+// Des fonctions installées par monde() une fois le décor construit.
+// D'ici là, elles ne font rien (ou le minimum).
+let toucher = () => false;   // le doigt touche-t-il un objet du décor ?
+let fete = () => {};         // feu d'artifice quand une étape est bouclée
+let pancarte = () => {};     // redessine la pancarte d'une étape
+let aller = i => { fermer(); ouvrir(borne(i, 0, NB_ETAPES)); };  // aller à l'étape i
 
-// découpes : dessin SVG + liseré blanc + grain
-// les dessins proches du joueur passent d'abord, les autres se préparent pendant qu'il skie
-const cache={}, file=[], polices=policesPretes.then(()=>Promise.all([document.fonts.load('800 30px M'),document.fonts.load('700 20px N')])).catch(()=>{});
-const petit=Math.min(innerWidth,innerHeight)<600, NET=petit?1.5:(devicePixelRatio||1)>1.4?2:1.5, brouillon=[0,1].map(()=>document.createElement('canvas')); let lance=false;
-function decoupe(n,mod){ if(cache[n]&&!mod) return cache[n]; const a=ART[n], proche=/^(hibou|dodo|bebe)/.test(n), k=a.w*a.h>150000?(petit?1:1.25):proche?2:NET, b=9, c=document.createElement('canvas'); c.width=(a.w+b*2)*k; c.height=(a.h+b*2)*k; const t=tex(c); t.userData.px=c.width*c.height; const o={t,w:(a.w+b*2)/100,h:(a.h+b*2)/100,a};
-  const faire=()=>new Promise(ok=>{ const im=new Image(); im.onerror=ok; im.onload=()=>polices.then(()=>{ const g=c.getContext('2d'), W=a.w*k, H=a.h*k, [s,m]=brouillon;
-      for(const z of brouillon){ z.width=c.width; z.height=c.height } const q=s.getContext('2d'); q.drawImage(im,b*k,b*k,W,H);
-      q.textBaseline='alphabetic'; for(const [x,X,Y,z,f,col,al] of a.t){ q.font=`${f==='M'?800:700} ${z*k}px ${f},monospace`; q.fillStyle=col; q.textAlign=al; q.fillText(x,(X+b)*k,(Y+b)*k) }
-      const r=6*k; for(let i=0;i<16;i++){ const u=i/16*6.2832; g.drawImage(s,Math.cos(u)*r,Math.sin(u)*r) }
-      g.globalCompositeOperation='source-in'; g.fillStyle='#fff'; g.fillRect(0,0,c.width,c.height); g.globalCompositeOperation='source-over'; g.drawImage(s,0,0);
-      const e=m.getContext('2d'); e.drawImage(c,0,0); e.globalCompositeOperation='source-in'; e.fillStyle=e.createPattern(grain,'repeat'); e.fillRect(0,0,c.width,c.height); g.globalCompositeOperation='multiply'; g.drawImage(m,0,0); g.globalCompositeOperation='source-over';
-      // envoyé tout de suite à la carte graphique (pas d'à-coup plus tard), puis la copie en mémoire est libérée
-      t.needsUpdate=true; GL.initTexture(t); c.width=c.height=0; ok() });
-    im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${a.w*k}" height="${a.h*k}" viewBox="0 0 ${a.w} ${a.h}">${a.s}</svg>`) });
-  if(lance) faire(); else file.push(o.tache={faire,xs:[]});
-  o.m=mat({map:t,alphaTest:.5,side:THREE.DoubleSide}); if(!mod) cache[n]=o; return o }
-const plan=(n,e=1)=>{ const o=decoupe(n), g=new THREE.PlaneGeometry(o.w*e,o.h*e); g.translate(0,o.h*e/2-.07*e,0); const m=new THREE.Mesh(g,o.m); m.castShadow=m.receiveShadow=true; m.userData.h=o.h*e; return m };
+// Signale aux tests (et à l'écran d'attente) que le jeu est prêt
+const signalerPret = () => { document.body.dataset.pret = 1; };
 
-// pièces montées sur charnière : couchées, elles se lèvent quand on approche
-const pieces=[];
-function poser(n,x,z,e=1,o={}){ const m=plan(n,e), tc=cache[n].tache; if(tc) tc.xs.push(x); const g=new THREE.Group(); g.position.set(x,sol(x)+(o.y||0),z); g.add(m); if(o.r) g.rotation.y=o.r; S.add(g); const q={g,m,x,a:-1.62,v:0,b:0,seuil:(o.s??8.5)+2.6,ph:alea(0,9),fige:o.fige,raide:o.raide||alea(55,95)}; q.arg=[n,z,e,o]; pieces.push(q); if(o.fige) q.a=0; return q }
-
-// sol plié
-{ const xs=[]; for(let x=-26;x<=LONGUEUR_TOUR+34;x+=.25) xs.push(x);
-  const bande=(z1,z2,dy,m,uv)=>{ const P=[],U=[],I=[]; xs.forEach((x,i)=>{ const y=sol(x)+dy; P.push(x,y,z1,x,y,z2); U.push(x/uv,z1/uv,x/uv,z2/uv); if(i){ const k=i*2; I.push(k-2,k-1,k,k-1,k+1,k) } }); const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(P,3)); g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2)); g.setIndex(I); g.computeVertexNormals(); const M=new THREE.Mesh(g,m); M.receiveShadow=true; S.add(M); return M };
-  bande(-6,2.3,0,mat({map:seyes('#ffffff','#e4f2f6','#d3e9f1')}),4);
-  bande(-.55,1.0,.012,mat({color:'#CBEAF8'}),2);
-  const trait=(z,l,dy,c)=>bande(z-l/2,z+l/2,dy,mat({color:c}),1); trait(-.55,.055,.02,'#D9305F'); trait(1.0,.055,.02,'#D9305F'); trait(2.28,.07,.02,'#D9305F');
-  // pointillés de la piste
-  { const g=new THREE.PlaneGeometry(.55,.07); g.rotateX(-Math.PI/2); const n=Math.floor((LONGUEUR_TOUR+44)/1.4), I=new THREE.InstancedMesh(g,mat({color:'#ffffff'}),n), o=new THREE.Object3D(); for(let i=0;i<n;i++){ const x=-10+i*1.4; o.position.set(x,sol(x)+.03,.22); o.rotation.z=Math.atan(pente(x)); o.updateMatrix(); I.setMatrixAt(i,o.matrix) } S.add(I) }
-  // tranche colorée par chapitre
-  const fr=[-26,xEtape(3)-ECART_ETAPES/2,xEtape(6)-ECART_ETAPES/2,xEtape(10)-ECART_ETAPES/2,xEtape(13)-ECART_ETAPES/2,LONGUEUR_TOUR-16,LONGUEUR_TOUR+34];
-  for(let c=0;c<6;c++){ const P=[],U=[],I=[]; let i=0; for(let x=fr[c];x<=fr[c+1]+.001;x+=.25,i++){ const y=sol(x); P.push(x,y,2.3,x,y-26,2.3); U.push(x/4,y/4,x/4,(y-26)/4); if(i){ const k=i*2; I.push(k-2,k-1,k,k-1,k+1,k) } } const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(P,3)); g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2)); g.setIndex(I); g.computeVertexNormals(); const q=new THREE.Color(CHAPITRES[c%5][1]).lerp(new THREE.Color('#fff'),.18).getStyle(); S.add(new THREE.Mesh(g,mat({map:seyes(q,'#ffffff30','#ffffff55')}))) }
+if (GL) monde();
+else {
+  signalerPret();
+  const message = document.createElement('p');
+  message.textContent = 'Ton navigateur ne peut pas afficher la piste en 3D, mais toutes les étapes restent accessibles avec les cubes en bas.';
+  message.style.cssText = 'position:fixed;top:70px;left:20px;max-width:340px;z-index:-1';
+  document.body.append(message);
 }
-// mur de cahier
-const murT=seyes('#ffffff','#dcebee','#c6dade'); const mur=new THREE.Mesh(new THREE.PlaneGeometry(110,70),mat({map:murT})); murT.repeat.set(27.5,17.5); mur.receiveShadow=true; S.add(mur);
-// lieux : la forêt au matin, la ville grise, le village doré, les sommets au crépuscule, la nuit au refuge
-const BORD=[xEtape(1)-ECART_ETAPES/2,xEtape(3)-ECART_ETAPES/2-4,xEtape(6)-ECART_ETAPES/2,xEtape(8)-ECART_ETAPES/2,xEtape(10)-ECART_ETAPES/2,xEtape(11)-ECART_ETAPES/2,xEtape(13)-ECART_ETAPES/2,LONGUEUR_TOUR-18], rang=x=>BORD.filter(b=>x>=b).length, lieu=x=>rang(x)%8;
-const CIEL=['#CDEBEA','#D6E9FB','#C4C0D0','#FFE2BF','#F2B4C4','#5C9DB4','#A5B6EA','#5F68BC'].map(c=>new THREE.Color(c)), LUM=['#eaf3ff','#f2f8ff','#dedbe8','#fff0dc','#ffe4e2','#c8e6f2','#dfe3ff','#c9cdfb'].map(c=>new THREE.Color(c)), teinte=new THREE.Color();
-// décor
-const fond=(n,x,z,e,y=-.4)=>{ const q=poser(n,x,z,e,{fige:1,y}); q.fixe=1 };
-for(let x=-24,i=0;x<LONGUEUR_TOUR-24;i++){ const l=lieu(x);
-  if(l===0){ fond(i%3===1?'mont2':'mont1',x,-5.75+(i%2)*.2,alea(.95,1.3),-.6); x+=10 }
-  else if(l===1){ fond(i%2?'mont1':'mont2',x,-5.85+(i%2)*.15,alea(.7,.95),-.5); x+=6.5 }
-  else if(l===2){ fond(['tour1','tour2','tour3'][i%3],x,-5.6+(i%3)*.32,alea(1.0,1.5)); x+=alea(2.7,3.9) }
-  else if(l===3){ fond(i%2?'mont2':'mont1',x,-5.75+(i%2)*.2,alea(.85,1.1),-.7); for(const d of [1,4,7]) fond(['maison2','maison1','maison3'][(i+d)%3],x+d+alea(-.6,.6),-5.3,alea(.6,.78),-.1); x+=9.5 }
-  else if(l===4){ fond(['maison2','maison1','maison2','maison3'][i%4],x,-5.4+(i%2)*.2,alea(.85,1.15),-.1); x+=2.9 }
-  else if(l===5){ fond('roche',x,-5.85+(i%3)*.2,alea(1.1,1.5),-.9); fond('stalac',x+1.5,-4.3+(i%2)*.5,alea(1.0,1.5),alea(5.6,6.6)); x+=4.4 }
-  else { fond(i%3===1?'mont1':'mont3',x,-5.8+(i%3)*.2,alea(1.1,1.45),-.8); x+=6.4 } }
-const ciel=[]; for(let x=-14,i=0;x<LONGUEUR_TOUR-22;i++){ const l=lieu(x), n=l===2?'smog':l===5?'chauve':l>5?(i%16===5?'lune':'etoile'):l===4?(i%3?'etoile':'nuage'):i%5===2?'soleil':'nuage', m=plan(n,n==='etoile'?alea(.5,.9):alea(.75,1.1)); m.position.set(x+alea(-1.5,1.5),sol(x)+(l===2?alea(5.2,7.6):l===5?alea(3.6,5):alea(4.2,7.6)),l===5?-3.6:-4.9+(i%3)*.4); S.add(m); ciel.push({m,y:m.position.y,ph:alea(0,9),x:m.position.x}); x+=l===5?7:l>5?3.1:l===4?4:l===2?6.5:7.5 }
-for(const x of [xEtape(13)-6,xEtape(13)+7,X_ARRIVEE-5,X_ARRIVEE+9]){ const m=plan('aurore',1.25); m.material=m.material.clone(); m.material.transparent=true; m.material.opacity=.62; m.material.alphaTest=.2; m.castShadow=false; m.position.set(x,sol(x)+5.4,-5.55); S.add(m); ciel.push({m,y:m.position.y,ph:x,x}) }
-{ const SEME=[['fir1','fir3','fir1','fir2','fir3'],['bouleau','bouleau','rocher','fir2','bouleau'],['mort','camera','rocher','mort','camera'],['maison1','maison2','maison3','fir2','neige'],['stand','fir2','stand2','neige','fir1'],['cristal','rocher','cristal','cristal','rocher'],['fir2','rocher','fir2','fanion','rocher'],['fir1','neige','fir2','rocher','fir3']], PASX=[[.55,1.3],[1.5,2.7],[2.2,3.6],[1.6,2.3],[2.2,3.0],[1.5,2.6],[1.6,2.9],[1.2,2.2]]; let n=0;
-  for(let x=-18;x<LONGUEUR_TOUR-21;n++){ const l=lieu(x), i=Math.round((x-X_DEPART)/ECART_ETAPES), pres=i>=0&&Math.abs(x-xEtape(i)-.6)<4.4||Math.abs(x-X_GEANTS-2)<3.4, suite=l===3||l===4, z=suite?alea(-4.6,-3):alea(-4.9,-1.9), t=SEME[l][suite?n%5:Math.floor(alea(0,4.99))]; if(!pres||z<-4.1) poser(t,x,z,alea(.68,1.02)*(l===0?1.12:1),{r:alea(-.14,.14)}); x+=alea(...PASX[l]) }
-  for(let i=0;i<=NB_ETAPES;i++) for(const d of [6.5,11.5]) if(xEtape(i)-ECART_ETAPES+d>9){ const x=xEtape(i)-ECART_ETAPES+d+alea(-1,1), l=lieu(x); poser(l===5?'cristal':l===2||alea()>.6?'rocher':'fir2',x,1.75,alea(.42,.6)*(l===5?.8:1)) }
-  // glace du lac
-  { const P=[],I=[]; let i=0; for(let x=xEtape(1)-9;x<=xEtape(3)-19;x+=.5,i++){ const u=(x-xEtape(1)+9)/(2*ECART_ETAPES-10), l=Math.min(1,Math.sin(Math.PI*u)*3), y=sol(x)+.015; P.push(x,y,-2.6-2.1*l,x,y,-2.6+1.7*l); if(i){ const k=i*2; I.push(k-2,k-1,k,k-1,k+1,k) } } const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(P,3)); g.setIndex(I); g.computeVertexNormals(); const m=new THREE.Mesh(g,mat({color:'#A9DDF2'})); m.receiveShadow=true; S.add(m) }
-  poser('renard',14.5,-1.4,.72); poser('renne',xEtape(1)-8,-1.5,.85); poser('peche',xEtape(1)+8.5,-2.9,1.0); poser('peche',xEtape(2)+7,-3.2,.85); poser('renard',xEtape(2)-8,-1.4,.7);
-  poser('affiche1',xEtape(3)+9,-2.6,1.05); poser('affiche2',xEtape(4)+9.5,-2.6,1.05); poser('affiche1',xEtape(5)-8,-3,.95);
-  poser('eglise',xEtape(7)+9,-4.3,1.15); poser('lampions',xEtape(6)+8.5,-1.6,1.0); poser('lampions',xEtape(8)+8.5,-1.5,1.0); poser('lampions',xEtape(8)-8.5,-1.5,1.0); poser('noel',xEtape(9)-10,-2.9,1.0); poser('neige',xEtape(9)-6.6,-1.5,.95); poser('noel',xEtape(9)+8,-3.1,.8);
-  poser('renne',xEtape(11)+9,-1.6,.8); poser('chalet',xEtape(12)+9.5,-3.2,.8); poser('renard',X_ARRIVEE-7,-1.4,.7) }
-// grandes roues et petit train
-const roues=[]; for(const [x,e] of [[xEtape(8)+4.6,1.15],[xEtape(9)+12.2,1]]){ poser('pied',x,-4.75,e*1.05,{fige:1,y:-.1}); const m=plan('roue',e); m.geometry=m.geometry.clone(); m.geometry.center(); m.position.set(x,sol(x)+3.25*e,-4.55); S.add(m); roues.push({m,x}) }
-const trains=[xEtape(6)-ECART_ETAPES/2+3].map(a=>{ const m=plan('train',.62); m.geometry=m.geometry.clone(); S.add(m); return {m,a,b:xEtape(8)-ECART_ETAPES/2-1,x:a} });
-poser('chalet',1.2,-2.6,.95); poser('chalet',X_ARRIVEE+3.6,-2.2,1.18); poser('tasse',X_ARRIVEE+.9,-.95,1.0,{raide:70});
-// télécabines
-const cabines=[]; for(let x=8;x<LONGUEUR_TOUR-8;x+=17){ const m=plan('cabine',.72); S.add(m); cabines.push({m,x,ph:alea(0,9)}) }
-{ const P=[]; for(let x=-20;x<LONGUEUR_TOUR+34;x+=.5) P.push(new THREE.Vector3(x,hauteurCable(x),-3.55)); S.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(P),new THREE.LineBasicMaterial({color:'#D9305F'}))) }
 
-// haltes
-const TAILLE=[1,.98,.92,.92,.95,.88,.9,.82,.92,.92,.95,.88,.95,.95], EXTRA={1:['cle',.8],2:['loupe',.85],4:['box',.75]}, haltes=[], drapeaux=[];
-function pancarteDessin(i){ const e=ETAPES[i], ok=etapeBouclee(i), w=270, t=[[i<13?'Étape '+(i+1):'Bonus',135,46,30,'M','#33162B','center'],[ok?'bouclée !':!nbGestesFaits(i)&&etat.j[i]?'promis…':nbGestesFaits(i)+' / '+e.d.length,135,82,26,'N',ok?'#0B5A53':'#33162B','center']];
-  ART['pan'+i]={w,h:210,t,s:`<g stroke="#D9305F" stroke-width="5" stroke-linejoin="round"><path d="M122 100h26v104h-26z" fill="#F5AE82"/><path d="M8 22q0-14 14-14h206l36 47-36 47H22q-14 0-14-14z" fill="${ok?CHAPITRES[chapitreDe(i)][1]:'#fff'}"/></g>`} }
-for(let i=0;i<NB_ETAPES;i++){ const x=xEtape(i), q=poser('s'+(i+1),x+1.6,-1.15,TAILLE[i],{s:7.5,raide:62}); haltes[i]=q; if(EXTRA[i]) poser(EXTRA[i][0],x+1.6+cache['s'+(i+1)].w*TAILLE[i]/2+.75,-.95,EXTRA[i][1],{s:8.5}); pancarteDessin(i); const p=poser('pan'+i,x-2.9,-.95,.86,{s:9}); drapeaux[i]=p }
-pancarte=i=>{ pancarteDessin(i); const o=decoupe('pan'+i,true); const vieux=drapeaux[i].m.material; drapeaux[i].m.material=o.m; vieux.map.dispose(); vieux.dispose(); if(drapeaux[i].jumeau) drapeaux[i].jumeau.m.material=o.m; drapeaux[i].v+=3 };
-[[0,'Protéger'],[3,'Nettoyer'],[6,'Ranger'],[10,'Faire durer'],[13,'En bonus']].forEach(([i,n],c)=>{ ART['ch'+c]={w:430,h:300,t:[[n.toUpperCase(),215,68,n.length>9?46:52,'M','#33162B','center'],[LIEUX[lieu(xEtape(i))],215,103,26,'N','#33162B','center']],s:`<g stroke="#D9305F" stroke-width="5" stroke-linejoin="round"><path d="M60 110h24v184H60zM346 110h24v184h-24z" fill="#F5AE82"/><rect x="10" y="14" width="410" height="106" rx="14" fill="${CHAPITRES[c][1]}"/></g>`}; poser('ch'+c,xEtape(i)-8.6,-1.7,1.05,{s:9}) });
+// Construit tout le décor, puis lance la boucle d'animation.
+// (Cette fonction est longue : elle va jusqu'à la fin du fichier.)
+function monde(){
 
-// flocons à attraper et pubs à renverser
+// La qualité graphique : 0 pleine, puis de plus en plus légère (1, 2, 3).
+// Elle baisse toute seule sur une machine lente, et s'en souvient pour la
+// prochaine visite. FINESSE limite le nombre de pixels calculés par pixel
+// d'écran. Jamais plus de 3,7 millions de pixels, même sur un écran 4K.
+const CLE_QUALITE = 'grand-rangement-qualite', FINESSE = [2, 1.4, 1, .75];
+let niveau = 0;
+try { niveau = borne(+localStorage.getItem(CLE_QUALITE) || 0, 0, 3); } catch (e) {}
+const densite = () => Math.min(devicePixelRatio || 1, FINESSE[niveau], Math.sqrt(3.7e6 / (innerWidth * innerHeight || 1)));
+
+GL.setPixelRatio(densite());
+// Les ombres sont calculées à la demande (pas à chaque image), et adoucies
+GL.shadowMap.autoUpdate = false;
+GL.shadowMap.enabled = true;
+GL.shadowMap.type = THREE.PCFSoftShadowMap;
+
+// La scène, avec son ciel vert d'eau
+const S = new THREE.Scene();
+S.background = new THREE.Color('#CDEBEA');
+
+// La caméra : un angle de vue étroit (34°), qui donne l'effet maquette
+const cam = new THREE.PerspectiveCamera(34, 1, .1, 90);
+
+// La lumière : une lumière ambiante bleutée partout, et un soleil chaud
+// qui projette les ombres. Le soleil ne couvre qu'un rectangle de 40 × 31
+// autour de la chouette (il la suit), pour garder des ombres nettes.
+const amb = new THREE.AmbientLight('#eaf3ff', 2.55);
+S.add(amb);
+const sun = new THREE.DirectionalLight('#fff3df', 1.35);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+const zoneOmbre = sun.shadow.camera;
+zoneOmbre.left = -20; zoneOmbre.right = 20; zoneOmbre.top = 16; zoneOmbre.bottom = -15; zoneOmbre.near = 1; zoneOmbre.far = 60;
+sun.shadow.bias = -.0006;      // évite les rayures d'ombre sur les surfaces
+sun.shadow.normalBias = .03;
+sun.shadow.radius = 5;
+S.add(sun, sun.target);
+
+// Le papier : une petite image de grain (des gris au hasard, et quelques
+// fibres), qui sera répétée sur toutes les surfaces.
+const grain = document.createElement('canvas');
+grain.width = grain.height = 256;
+{
+  const g = grain.getContext('2d'), image = g.createImageData(256, 256);
+  for (let i = 0; i < image.data.length; i += 4) {  // 4 cases par pixel : rouge, vert, bleu, opacité
+    const v = 215 + Math.random() * 40;
+    image.data[i] = image.data[i + 1] = image.data[i + 2] = v;
+    image.data[i + 3] = 60;
+  }
+  g.putImageData(image, 0, 0);
+  g.globalAlpha = .10;
+  g.strokeStyle = '#7a6a70';
+  for (let i = 0; i < 90; i++) {  // 90 petites fibres
+    const x = Math.random() * 256, y = Math.random() * 256, angle = Math.random() * 6;
+    g.beginPath();
+    g.moveTo(x, y);
+    g.lineTo(x + Math.cos(angle) * 9, y + Math.sin(angle) * 9);
+    g.stroke();
+  }
+}
+
+// Transforme une image dessinée (canvas) en texture pour la 3D.
+// repete : la texture se répète comme un papier peint.
+const tex = (canvas, repete) => {
+  const t = new THREE.CanvasTexture(canvas);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;  // reste nette vue de biais
+  if (repete) t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+};
+
+// Une feuille de cahier à grands carreaux (réglure Seyès) : des lignes
+// fines tous les 32 pixels, des lignes épaisses tous les 128, puis le grain.
+function seyes(fond, ligne, grosseLigne, marge) {
+  const c = document.createElement('canvas');
+  c.width = c.height = 512;
+  const g = c.getContext('2d');
+  g.fillStyle = fond;
+  g.fillRect(0, 0, 512, 512);
+
+  g.strokeStyle = ligne;
+  g.lineWidth = 1.4;
+  for (let y = 0; y < 16; y++) { g.beginPath(); g.moveTo(0, y * 32 + .5); g.lineTo(512, y * 32 + .5); g.stroke(); }
+
+  g.strokeStyle = grosseLigne;
+  g.lineWidth = 2.4;
+  for (let i = 0; i < 4; i++) {
+    g.beginPath();
+    g.moveTo(0, i * 128 + 1); g.lineTo(512, i * 128 + 1);   // horizontale
+    g.moveTo(i * 128 + 1, 0); g.lineTo(i * 128 + 1, 512);   // verticale
+    g.stroke();
+  }
+
+  g.globalCompositeOperation = 'multiply';  // le grain assombrit sans couvrir
+  g.fillStyle = g.createPattern(grain, 'repeat');
+  g.fillRect(0, 0, 512, 512);
+  return tex(c, true);
+}
+
+// Un matériau mat, qui réagit à la lumière (le plus simple et le moins cher)
+const mat = (options) => new THREE.MeshLambertMaterial(options);
+
+// Les découpes : chaque dessin SVG devient une texture, avec un liseré
+// blanc tout autour (comme découpé aux ciseaux) et le grain du papier.
+// Les dessins proches du joueur passent d'abord ; les autres se préparent
+// pendant qu'il skie (voir la « file » plus bas).
+const cache = {};   // les découpes déjà fabriquées, par nom
+const file = [];    // les découpes en attente de fabrication
+const polices = policesPretes.then(() => Promise.all([document.fonts.load('800 30px M'), document.fonts.load('700 20px N')])).catch(() => {});
+
+// Résolution des textures : plus basse sur petit écran, pour la mémoire du téléphone
+const petit = Math.min(innerWidth, innerHeight) < 600;
+const NET = petit ? 1.5 : (devicePixelRatio || 1) > 1.4 ? 2 : 1.5;
+const brouillon = [0, 1].map(() => document.createElement('canvas'));  // deux feuilles de brouillon réutilisées
+let lance = false;  // la fabrication est-elle lancée ? (sinon, on met en file)
+
+// Fabrique (ou retrouve) la découpe du dessin n.
+// mod : une version modifiée, qu'on ne garde pas en cache.
+function decoupe(n, mod) {
+  if (cache[n] && !mod) return cache[n];
+  const art = ART[n];
+  const proche = /^(hibou|dodo|bebe)/.test(n);  // la chouette et les bébés, vus de près
+  // Pixels par unité de dessin : moins pour les très grands dessins, plus pour la famille
+  const k = art.w * art.h > 150000 ? (petit ? 1 : 1.25) : proche ? 2 : NET;
+  const bord = 9;  // la place du liseré blanc
+  const c = document.createElement('canvas');
+  c.width = (art.w + bord * 2) * k;
+  c.height = (art.h + bord * 2) * k;
+  const t = tex(c);
+  t.userData.px = c.width * c.height;  // pour mesurer la mémoire utilisée
+  const o = { t, w: (art.w + bord * 2) / 100, h: (art.h + bord * 2) / 100, a: art };  // taille en mètres du jeu : 100 pixels = 1
+
+  const faire = () => new Promise(fini => {
+    const im = new Image();
+    im.onerror = fini;
+    im.onload = () => polices.then(() => {
+      const g = c.getContext('2d'), W = art.w * k, H = art.h * k, [dessinSeul, masque] = brouillon;
+      for (const z of brouillon) { z.width = c.width; z.height = c.height; }  // changer la taille efface aussi le brouillon
+
+      // 1. Le dessin, et ses textes (écrits à part, avec les polices du site)
+      const q = dessinSeul.getContext('2d');
+      q.drawImage(im, bord * k, bord * k, W, H);
+      q.textBaseline = 'alphabetic';
+      for (const [texte, X, Y, taille, police, couleur, alignement] of art.t) {
+        q.font = `${police==='M'?800:700} ${taille*k}px ${police},monospace`;
+        q.fillStyle = couleur;
+        q.textAlign = alignement;
+        q.fillText(texte, (X + bord) * k, (Y + bord) * k);
+      }
+
+      // 2. Le liseré : on tamponne le dessin 16 fois tout autour (un cercle
+      // de 6 unités), on peint le tout en blanc, puis on remet le dessin dessus.
+      const rayon = 6 * k;
+      for (let i = 0; i < 16; i++) { const angle = i / 16 * 6.2832; g.drawImage(dessinSeul, Math.cos(angle) * rayon, Math.sin(angle) * rayon); }
+      g.globalCompositeOperation = 'source-in';
+      g.fillStyle = '#fff';
+      g.fillRect(0, 0, c.width, c.height);
+      g.globalCompositeOperation = 'source-over';
+      g.drawImage(dessinSeul, 0, 0);
+
+      // 3. Le grain, seulement là où il y a du papier
+      const e = masque.getContext('2d');
+      e.drawImage(c, 0, 0);
+      e.globalCompositeOperation = 'source-in';
+      e.fillStyle = e.createPattern(grain, 'repeat');
+      e.fillRect(0, 0, c.width, c.height);
+      g.globalCompositeOperation = 'multiply';
+      g.drawImage(masque, 0, 0);
+      g.globalCompositeOperation = 'source-over';
+
+      // Envoyé tout de suite à la carte graphique (pas d'à-coup plus tard),
+      // puis la copie en mémoire est libérée.
+      t.needsUpdate = true;
+      GL.initTexture(t);
+      c.width = c.height = 0;
+      fini();
+    });
+    im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${art.w*k}" height="${art.h*k}" viewBox="0 0 ${art.w} ${art.h}">${art.s}</svg>`);
+  });
+
+  if (lance) faire(); else file.push(o.tache = { faire, xs: [] });  // xs : où ce dessin est posé, pour trier la file
+  // alphaTest : les pixels transparents ne sont pas dessinés du tout (moins cher que la vraie transparence)
+  o.m = mat({ map: t, alphaTest: .5, side: THREE.DoubleSide });
+  if (!mod) cache[n] = o;
+  return o;
+}
+
+// Un rectangle portant la découpe n, à l'échelle e, ancré par le bas
+const plan = (n, e = 1) => {
+  const o = decoupe(n);
+  const forme = new THREE.PlaneGeometry(o.w * e, o.h * e);
+  forme.translate(0, o.h * e / 2 - .07 * e, 0);  // le bas du dessin au niveau du sol (un peu enfoncé)
+  const m = new THREE.Mesh(forme, o.m);
+  m.castShadow = m.receiveShadow = true;
+  m.userData.h = o.h * e;
+  return m;
+};
+
+// Les pièces montées sur charnière : couchées au loin, elles se lèvent
+// quand on approche, avec un petit rebond.
+const pieces = [];
+
+// Pose la découpe n à la position x (le long de la piste), z (la profondeur), à l'échelle e.
+// Options : y décalage en hauteur, r rotation, s distance à laquelle elle se lève,
+// fige toujours debout, raide la raideur du ressort.
+function poser(n, x, z, e = 1, o = {}) {
+  const m = plan(n, e), tache = cache[n].tache;
+  if (tache) tache.xs.push(x);
+  const g = new THREE.Group();
+  g.position.set(x, sol(x) + (o.y || 0), z);
+  g.add(m);
+  if (o.r) g.rotation.y = o.r;
+  S.add(g);
+  // a : l'angle (couchée à -1,62 radian, soit presque 90°), v : sa vitesse, ph : un décalage pour qu'elles ne bougent pas toutes ensemble
+  const q = { g, m, x, a: -1.62, v: 0, b: 0, seuil: (o.s ?? 8.5) + 2.6, ph: alea(0, 9), fige: o.fige, raide: o.raide || alea(55, 95) };
+  q.arg = [n, z, e, o];  // de quoi la reposer au tour suivant
+  pieces.push(q);
+  if (o.fige) q.a = 0;
+  return q;
+}
+
+// Le sol plié : de longues bandes qui suivent le relief, construites
+// point par point (tous les 25 cm).
+{
+  const xs = [];
+  for (let x = -26; x <= LONGUEUR_TOUR + 34; x += .25) xs.push(x);
+
+  // Une bande de sol entre les profondeurs z1 et z2, dy au-dessus du sol.
+  // On fabrique la forme à la main : des points (P), des coordonnées de
+  // texture (U), et des triangles qui relient les points (I).
+  const bande = (z1, z2, dy, m, uv) => {
+    const P = [], U = [], I = [];
+    xs.forEach((x, i) => {
+      const y = sol(x) + dy;
+      P.push(x, y, z1, x, y, z2);
+      U.push(x / uv, z1 / uv, x / uv, z2 / uv);
+      if (i) { const k = i * 2; I.push(k - 2, k - 1, k, k - 1, k + 1, k); }  // deux triangles par tranche
+    });
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
+    g.setIndex(I);
+    g.computeVertexNormals();
+    const M = new THREE.Mesh(g, m);
+    M.receiveShadow = true;
+    S.add(M);
+    return M;
+  };
+
+  bande(-6, 2.3, 0, mat({ map: seyes('#ffffff', '#e4f2f6', '#d3e9f1') }), 4);  // la neige, en papier de cahier
+  bande(-.55, 1.0, .012, mat({ color: '#CBEAF8' }), 2);                        // la piste, bleu glacier
+  // Les traits rouges de la marge : bords de piste et bord avant
+  const trait = (z, l, dy, couleur) => bande(z - l / 2, z + l / 2, dy, mat({ color: couleur }), 1);
+  trait(-.55, .055, .02, '#D9305F');
+  trait(1.0, .055, .02, '#D9305F');
+  trait(2.28, .07, .02, '#D9305F');
+
+  // Les pointillés au milieu de la piste. Un seul objet « instancié »
+  // dessine tous les tirets d'un coup : bien plus rapide que des centaines d'objets.
+  {
+    const g = new THREE.PlaneGeometry(.55, .07);
+    g.rotateX(-Math.PI / 2);
+    const n = Math.floor((LONGUEUR_TOUR + 44) / 1.4);
+    const tirets = new THREE.InstancedMesh(g, mat({ color: '#ffffff' }), n), o = new THREE.Object3D();
+    for (let i = 0; i < n; i++) {
+      const x = -10 + i * 1.4;
+      o.position.set(x, sol(x) + .03, .22);
+      o.rotation.z = Math.atan(pente(x));  // suivre la pente
+      o.updateMatrix();
+      tirets.setMatrixAt(i, o.matrix);
+    }
+    S.add(tirets);
+  }
+
+  // La tranche du sol, côté joueur : une couleur par chapitre
+  const frontieres = [-26, xEtape(3) - ECART_ETAPES / 2, xEtape(6) - ECART_ETAPES / 2, xEtape(10) - ECART_ETAPES / 2, xEtape(13) - ECART_ETAPES / 2, LONGUEUR_TOUR - 16, LONGUEUR_TOUR + 34];
+  for (let c = 0; c < 6; c++) {
+    const P = [], U = [], I = [];
+    let i = 0;
+    for (let x = frontieres[c]; x <= frontieres[c + 1] + .001; x += .25, i++) {
+      const y = sol(x);
+      P.push(x, y, 2.3, x, y - 26, 2.3);  // du sol jusqu'à 26 m plus bas
+      U.push(x / 4, y / 4, x / 4, (y - 26) / 4);
+      if (i) { const k = i * 2; I.push(k - 2, k - 1, k, k - 1, k + 1, k); }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
+    g.setIndex(I);
+    g.computeVertexNormals();
+    const couleur = new THREE.Color(CHAPITRES[c % 5][1]).lerp(new THREE.Color('#fff'), .18).getStyle();  // la couleur du chapitre, un peu éclaircie
+    S.add(new THREE.Mesh(g, mat({ map: seyes(couleur, '#ffffff30', '#ffffff55') })));
+  }
+}
+// Dans la suite du décor, quelques lettres reviennent sans cesse :
+//   x  position le long de la piste      z  profondeur (négatif = au fond)
+//   e  échelle                            i  numéro d'étape
+//   l  numéro du paysage (voir LIEUX)     m  un maillage (un objet 3D)
+//   g  une forme (géométrie)              q  une pièce posée par poser()
+
+// Le mur du fond : une immense feuille de cahier
+const murT = seyes('#ffffff', '#dcebee', '#c6dade');
+const mur = new THREE.Mesh(new THREE.PlaneGeometry(110, 70), mat({ map: murT }));
+murT.repeat.set(27.5, 17.5);
+mur.receiveShadow = true;
+S.add(mur);
+
+// Les huit paysages : la forêt au matin, la ville grise, le village doré,
+// les sommets au crépuscule, la nuit au refuge... BORD donne la position
+// où chacun commence.
+const BORD = [xEtape(1) - ECART_ETAPES / 2, xEtape(3) - ECART_ETAPES / 2 - 4, xEtape(6) - ECART_ETAPES / 2, xEtape(8) - ECART_ETAPES / 2, xEtape(10) - ECART_ETAPES / 2, xEtape(11) - ECART_ETAPES / 2, xEtape(13) - ECART_ETAPES / 2, LONGUEUR_TOUR - 18];
+const rang = x => BORD.filter(b => x >= b).length;  // combien de bords on a déjà passés
+const lieu = x => rang(x) % 8;                       // le paysage à la position x
+// Couleur du ciel et de la lumière dans chaque paysage (on passe de l'une à l'autre en fondu)
+const CIEL = ['#CDEBEA', '#D6E9FB', '#C4C0D0', '#FFE2BF', '#F2B4C4', '#5C9DB4', '#A5B6EA', '#5F68BC'].map(c => new THREE.Color(c));
+const LUM = ['#eaf3ff', '#f2f8ff', '#dedbe8', '#fff0dc', '#ffe4e2', '#c8e6f2', '#dfe3ff', '#c9cdfb'].map(c => new THREE.Color(c));
+const teinte = new THREE.Color();  // une couleur de travail, réutilisée à chaque image
+
+// L'arrière-plan : montagnes, tours, maisons, roches. Toujours debout (fige),
+// et marqué « fixe » pour ne jamais être déplacé.
+const fond = (n, x, z, e, y = -.4) => { const q = poser(n, x, z, e, { fige: 1, y }); q.fixe = 1; };
+for (let x = -24, i = 0; x < LONGUEUR_TOUR - 24; i++) {
+  const l = lieu(x);
+  if (l === 0) { fond(i % 3 === 1 ? 'mont2' : 'mont1', x, -5.75 + (i % 2) * .2, alea(.95, 1.3), -.6); x += 10; }    // forêt : grandes montagnes
+  else if (l === 1) { fond(i % 2 ? 'mont1' : 'mont2', x, -5.85 + (i % 2) * .15, alea(.7, .95), -.5); x += 6.5; }   // lac : montagnes plus petites
+  else if (l === 2) { fond(['tour1', 'tour2', 'tour3'][i % 3], x, -5.6 + (i % 3) * .32, alea(1.0, 1.5)); x += alea(2.7, 3.9); }  // ville des géants : des tours
+  else if (l === 3) {                                                                                               // village : montagnes et maisons
+    fond(i % 2 ? 'mont2' : 'mont1', x, -5.75 + (i % 2) * .2, alea(.85, 1.1), -.7);
+    for (const d of [1, 4, 7]) fond(['maison2', 'maison1', 'maison3'][(i + d) % 3], x + d + alea(-.6, .6), -5.3, alea(.6, .78), -.1);
+    x += 9.5;
+  }
+  else if (l === 4) { fond(['maison2', 'maison1', 'maison2', 'maison3'][i % 4], x, -5.4 + (i % 2) * .2, alea(.85, 1.15), -.1); x += 2.9; }  // marché : des maisons serrées
+  else if (l === 5) { fond('roche', x, -5.85 + (i % 3) * .2, alea(1.1, 1.5), -.9); fond('stalac', x + 1.5, -4.3 + (i % 2) * .5, alea(1.0, 1.5), alea(5.6, 6.6)); x += 4.4; }  // grotte : roches et stalactites
+  else { fond(i % 3 === 1 ? 'mont1' : 'mont3', x, -5.8 + (i % 3) * .2, alea(1.1, 1.45), -.8); x += 6.4; }          // sommets et refuge
+}
+
+// Le ciel : nuages, soleil, étoiles, lune, fumée sur la ville, chauves-souris
+// dans la grotte. Chacun flotte doucement (ph décale leur balancement).
+const ciel = [];
+for (let x = -14, i = 0; x < LONGUEUR_TOUR - 22; i++) {
+  const l = lieu(x);
+  const n = l === 2 ? 'smog' : l === 5 ? 'chauve' : l > 5 ? (i % 16 === 5 ? 'lune' : 'etoile') : l === 4 ? (i % 3 ? 'etoile' : 'nuage') : i % 5 === 2 ? 'soleil' : 'nuage';
+  const m = plan(n, n === 'etoile' ? alea(.5, .9) : alea(.75, 1.1));
+  m.position.set(x + alea(-1.5, 1.5), sol(x) + (l === 2 ? alea(5.2, 7.6) : l === 5 ? alea(3.6, 5) : alea(4.2, 7.6)), l === 5 ? -3.6 : -4.9 + (i % 3) * .4);
+  S.add(m);
+  ciel.push({ m, y: m.position.y, ph: alea(0, 9), x: m.position.x });
+  x += l === 5 ? 7 : l > 5 ? 3.1 : l === 4 ? 4 : l === 2 ? 6.5 : 7.5;  // espacement selon le paysage
+}
+// Des aurores boréales, à moitié transparentes, vers la fin
+for (const x of [xEtape(13) - 6, xEtape(13) + 7, X_ARRIVEE - 5, X_ARRIVEE + 9]) {
+  const m = plan('aurore', 1.25);
+  m.material = m.material.clone();
+  m.material.transparent = true;
+  m.material.opacity = .62;
+  m.material.alphaTest = .2;
+  m.castShadow = false;
+  m.position.set(x, sol(x) + 5.4, -5.55);
+  S.add(m);
+  ciel.push({ m, y: m.position.y, ph: x, x });
+}
+
+// Le premier plan : arbres, rochers, stands... semés au hasard selon le
+// paysage, sauf juste devant les panneaux d'étape (pour qu'on les voie).
+{
+  // Ce qu'on sème dans chaque paysage, et l'écart entre deux objets [minimum, maximum]
+  const SEME = [['fir1','fir3','fir1','fir2','fir3'], ['bouleau','bouleau','rocher','fir2','bouleau'], ['mort','camera','rocher','mort','camera'], ['maison1','maison2','maison3','fir2','neige'], ['stand','fir2','stand2','neige','fir1'], ['cristal','rocher','cristal','cristal','rocher'], ['fir2','rocher','fir2','fanion','rocher'], ['fir1','neige','fir2','rocher','fir3']];
+  const PASX = [[.55,1.3], [1.5,2.7], [2.2,3.6], [1.6,2.3], [2.2,3.0], [1.5,2.6], [1.6,2.9], [1.2,2.2]];
+  let n = 0;
+  for (let x = -18; x < LONGUEUR_TOUR - 21; n++) {
+    const l = lieu(x);
+    const i = Math.round((x - X_DEPART) / ECART_ETAPES);  // l'étape la plus proche
+    const devantUnPanneau = i >= 0 && Math.abs(x - xEtape(i) - .6) < 4.4 || Math.abs(x - X_GEANTS - 2) < 3.4;
+    const enVille = l === 3 || l === 4;  // au village et au marché, les objets alternent dans l'ordre
+    const z = enVille ? alea(-4.6, -3) : alea(-4.9, -1.9);
+    const objet = SEME[l][enVille ? n % 5 : Math.floor(alea(0, 4.99))];
+    if (!devantUnPanneau || z < -4.1) poser(objet, x, z, alea(.68, 1.02) * (l === 0 ? 1.12 : 1), { r: alea(-.14, .14) });
+    x += alea(...PASX[l]);
+  }
+
+  // Deux petits objets au bord de la piste, côté joueur, entre chaque étape
+  for (let i = 0; i <= NB_ETAPES; i++) for (const d of [6.5, 11.5]) if (xEtape(i) - ECART_ETAPES + d > 9) {
+    const x = xEtape(i) - ECART_ETAPES + d + alea(-1, 1), l = lieu(x);
+    poser(l === 5 ? 'cristal' : l === 2 || alea() > .6 ? 'rocher' : 'fir2', x, 1.75, alea(.42, .6) * (l === 5 ? .8 : 1));
+  }
+
+  // La glace du lac : une forme en amande, plus large au milieu
+  {
+    const P = [], I = [];
+    let i = 0;
+    for (let x = xEtape(1) - 9; x <= xEtape(3) - 19; x += .5, i++) {
+      const u = (x - xEtape(1) + 9) / (2 * ECART_ETAPES - 10);  // de 0 à 1 le long du lac
+      const largeur = Math.min(1, Math.sin(Math.PI * u) * 3);
+      const y = sol(x) + .015;
+      P.push(x, y, -2.6 - 2.1 * largeur, x, y, -2.6 + 1.7 * largeur);
+      if (i) { const k = i * 2; I.push(k - 2, k - 1, k, k - 1, k + 1, k); }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+    g.setIndex(I);
+    g.computeVertexNormals();
+    const m = new THREE.Mesh(g, mat({ color: '#A9DDF2' }));
+    m.receiveShadow = true;
+    S.add(m);
+  }
+
+  // Les personnages et décors placés à la main
+  poser('renard', 14.5, -1.4, .72); poser('renne', xEtape(1) - 8, -1.5, .85); poser('peche', xEtape(1) + 8.5, -2.9, 1.0); poser('peche', xEtape(2) + 7, -3.2, .85); poser('renard', xEtape(2) - 8, -1.4, .7);
+  poser('affiche1', xEtape(3) + 9, -2.6, 1.05); poser('affiche2', xEtape(4) + 9.5, -2.6, 1.05); poser('affiche1', xEtape(5) - 8, -3, .95);
+  poser('eglise', xEtape(7) + 9, -4.3, 1.15); poser('lampions', xEtape(6) + 8.5, -1.6, 1.0); poser('lampions', xEtape(8) + 8.5, -1.5, 1.0); poser('lampions', xEtape(8) - 8.5, -1.5, 1.0); poser('noel', xEtape(9) - 10, -2.9, 1.0); poser('neige', xEtape(9) - 6.6, -1.5, .95); poser('noel', xEtape(9) + 8, -3.1, .8);
+  poser('renne', xEtape(11) + 9, -1.6, .8); poser('chalet', xEtape(12) + 9.5, -3.2, .8); poser('renard', X_ARRIVEE - 7, -1.4, .7);
+}
+
+// Les grandes roues du marché (un pied fixe et une roue qui tourne) et le petit train
+const roues = [];
+for (const [x, e] of [[xEtape(8) + 4.6, 1.15], [xEtape(9) + 12.2, 1]]) {
+  poser('pied', x, -4.75, e * 1.05, { fige: 1, y: -.1 });
+  const m = plan('roue', e);
+  m.geometry = m.geometry.clone();
+  m.geometry.center();  // pour tourner autour de son centre
+  m.position.set(x, sol(x) + 3.25 * e, -4.55);
+  S.add(m);
+  roues.push({ m, x });
+}
+// Le train fait l'aller-retour entre a et b
+const trains = [xEtape(6) - ECART_ETAPES / 2 + 3].map(a => {
+  const m = plan('train', .62);
+  m.geometry = m.geometry.clone();
+  S.add(m);
+  return { m, a, b: xEtape(8) - ECART_ETAPES / 2 - 1, x: a };
+});
+// Le chalet du départ, celui de l'arrivée, et le chocolat chaud
+poser('chalet', 1.2, -2.6, .95); poser('chalet', X_ARRIVEE + 3.6, -2.2, 1.18); poser('tasse', X_ARRIVEE + .9, -.95, 1.0, { raide: 70 });
+
+// Les télécabines (une tous les 17 m) et leur câble rouge
+const cabines = [];
+for (let x = 8; x < LONGUEUR_TOUR - 8; x += 17) { const m = plan('cabine', .72); S.add(m); cabines.push({ m, x, ph: alea(0, 9) }); }
+{
+  const P = [];
+  for (let x = -20; x < LONGUEUR_TOUR + 34; x += .5) P.push(new THREE.Vector3(x, hauteurCable(x), -3.55));
+  S.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(P), new THREE.LineBasicMaterial({ color: '#D9305F' })));
+}
+
+// Les haltes : à chaque étape, un grand dessin (s1, s2...) et une pancarte
+// qui affiche l'avancement (« 2 / 5 », « bouclée ! »).
+const TAILLE = [1, .98, .92, .92, .95, .88, .9, .82, .92, .92, .95, .88, .95, .95];  // échelle du dessin de chaque étape
+const EXTRA = { 1: ['cle', .8], 2: ['loupe', .85], 4: ['box', .75] };                // un petit objet en plus à certaines étapes
+const haltes = [], drapeaux = [];
+
+// Dessine (dans ART) la pancarte de l'étape i, selon son avancement
+function pancarteDessin(i) {
+  const e = ETAPES[i], ok = etapeBouclee(i), w = 270;
+  // Les deux lignes de texte : [texte, x, y, taille, police, couleur, alignement]
+  const t = [
+    [i < 13 ? 'Étape ' + (i + 1) : 'Bonus', 135, 46, 30, 'M', '#33162B', 'center'],
+    [ok ? 'bouclée !' : !nbGestesFaits(i) && etat.j[i] ? 'promis…' : nbGestesFaits(i) + ' / ' + e.d.length, 135, 82, 26, 'N', ok ? '#0B5A53' : '#33162B', 'center'],
+  ];
+  // Un poteau et une flèche, colorée quand l'étape est bouclée
+  ART['pan' + i] = { w, h: 210, t, s: `<g stroke="#D9305F" stroke-width="5" stroke-linejoin="round"><path d="M122 100h26v104h-26z" fill="#F5AE82"/><path d="M8 22q0-14 14-14h206l36 47-36 47H22q-14 0-14-14z" fill="${ok?CHAPITRES[chapitreDe(i)][1]:'#fff'}"/></g>` };
+}
+for (let i = 0; i < NB_ETAPES; i++) {
+  const x = xEtape(i);
+  const q = poser('s' + (i + 1), x + 1.6, -1.15, TAILLE[i], { s: 7.5, raide: 62 });
+  haltes[i] = q;
+  if (EXTRA[i]) poser(EXTRA[i][0], x + 1.6 + cache['s' + (i + 1)].w * TAILLE[i] / 2 + .75, -.95, EXTRA[i][1], { s: 8.5 });
+  pancarteDessin(i);
+  const p = poser('pan' + i, x - 2.9, -.95, .86, { s: 9 });
+  drapeaux[i] = p;
+}
+
+// La vraie fonction pancarte() : redessine la pancarte de l'étape i, libère
+// l'ancienne texture, et la fait sursauter (v += 3) pour attirer l'œil.
+// « jumeau » : la copie de la pancarte au tour suivant.
+pancarte = i => {
+  pancarteDessin(i);
+  const o = decoupe('pan' + i, true);
+  const ancien = drapeaux[i].m.material;
+  drapeaux[i].m.material = o.m;
+  ancien.map.dispose();
+  ancien.dispose();
+  if (drapeaux[i].jumeau) drapeaux[i].jumeau.m.material = o.m;
+  drapeaux[i].v += 3;
+};
+
+// Les grands panneaux de début de chapitre, avec le nom du paysage
+[[0, 'Protéger'], [3, 'Nettoyer'], [6, 'Ranger'], [10, 'Faire durer'], [13, 'En bonus']].forEach(([i, nom], c) => {
+  ART['ch' + c] = { w: 430, h: 300, t: [[nom.toUpperCase(), 215, 68, nom.length > 9 ? 46 : 52, 'M', '#33162B', 'center'], [LIEUX[lieu(xEtape(i))], 215, 103, 26, 'N', '#33162B', 'center']], s: `<g stroke="#D9305F" stroke-width="5" stroke-linejoin="round"><path d="M60 110h24v184H60zM346 110h24v184h-24z" fill="#F5AE82"/><rect x="10" y="14" width="410" height="106" rx="14" fill="${CHAPITRES[c][1]}"/></g>` };
+  poser('ch' + c, xEtape(i) - 8.6, -1.7, 1.05, { s: 9 });
+});
+// Les flocons à attraper et les pubs à renverser
 const flocons=[], pubs=[];
 for(let i=0;i<=NB_ETAPES;i++){ const x0=xEtape(i)-ECART_ETAPES, a=i===0?11:ECART_ETAPES*.27, b=ECART_ETAPES*.72; for(const j of i%3===2?[]:i%3?[2]:[1]){ const x=x0+lerp(a,b,j/4), m=plan('flocon',.62), h=j===2?2.2:j%2?1.75:1.05; m.geometry=m.geometry.clone(); m.geometry.center(); m.position.set(x,sol(x)+h,.22); S.add(m); flocons.push({m,x,y:sol(x)+h,pris:0,ph:j}) }
   if(i>0){ const x=x0+ECART_ETAPES*(.62+.1*(i%2)); const q=poser('pub'+(i%4+1),x,.1,.62,{s:9,raide:120}); q.pub=1; q.ko=0; pubs.push(q) } }
@@ -1711,7 +2140,7 @@ function pas(dt){
   if(i!==etapeIci){ etapeIci=i; if(partieLancee) majPiste() }
 }
 let reveil=0, pair=0, fige=false, mes={t:0,n:0}, depart=null;   // mes : mesure en cours, depart : qualité et durée d'image avant d'alléger
-function regler3D(n){ niveau=n; GL.setPixelRatio(densite()); const t=n>1?1024:2048; if(sun.shadow.mapSize.x!==t){ sun.shadow.mapSize.set(t,t); if(sun.shadow.map){ sun.shadow.map.dispose(); sun.shadow.map=null } } sun.castShadow=n<3; taille(); try{ localStorage.setItem(CLQ,n) }catch(e){} }
+function regler3D(n){ niveau=n; GL.setPixelRatio(densite()); const t=n>1?1024:2048; if(sun.shadow.mapSize.x!==t){ sun.shadow.mapSize.set(t,t); if(sun.shadow.map){ sun.shadow.map.dispose(); sun.shadow.map=null } } sun.castShadow=n<3; taille(); try{ localStorage.setItem(CLE_QUALITE,n) }catch(e){} }
 // machine modeste : on allège par paliers jusqu'à retrouver de la fluidité ; si rien n'y fait (écran à 30 Hz, mode éco), on rend la belle image
 function mesurer(ms){ if(fige||ms>250) return; mes.t+=ms; if(++mes.n<8||mes.t<1200) return; const m=mes.t/mes.n; mes={t:0,n:-6};
   if(m<22.5){ depart=null; return }
