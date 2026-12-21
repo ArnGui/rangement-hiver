@@ -1225,6 +1225,19 @@ kbd {
   margin: 0 4px 6px 0;
   padding: 0 13px;
 }
+/* La bulle des rappels peut être plus haute que la place : elle défile */
+#hibou {
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: 62%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+/* La fenêtre « Dans quel agenda ? » défile sur les petits écrans */
+#berceau:not(:has(.nid)) {
+  max-height: calc(100dvh - 16px);
+  overflow-y: auto;
+}
 @keyframes gronde {
   from {
     transform: translateY(30px) rotate(-3deg);

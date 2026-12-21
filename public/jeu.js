@@ -1169,6 +1169,17 @@ function proposer(k, suite) {
 
 // Tous les clics dans les cartes passent par ici. Chaque bouton porte un
 // attribut data-... qui dit ce qu'il fait.
+// Quand on déroule un pli, la carte remonte pour montrer son texte
+$('carte').addEventListener('click', ev => {
+  const titre = ev.target.closest('summary');
+  if (!titre) return;
+  const pli = titre.parentElement, zone = pli.closest('.corps');
+  requestAnimationFrame(() => {
+    if (!pli.open || !zone) return;
+    const ecart = pli.getBoundingClientRect().top - zone.getBoundingClientRect().top - 6;
+    zone.scrollBy({ top: ecart, behavior: 'smooth' });
+  });
+});
 let confirmeZero = 0;  // « Tout décocher » demande deux clics
 $('carte').addEventListener('click', ev => {
   const lien = ev.target.closest('[data-lien]');  // « Le faire maintenant » : on note l'heure du départ
