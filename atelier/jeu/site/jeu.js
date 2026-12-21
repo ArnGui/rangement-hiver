@@ -210,7 +210,9 @@ $('pad').className='off';
 let ou=-1; // lieu où se trouve la chouette
 let AC=null, son=false, glisse=null, sortie=null, ts;
 const fondu=(p,v,s)=>{ const t=AC.currentTime; p.cancelScheduledValues(t); p.setTargetAtTime(v,t,s) };
-function allumer(){ AC=new (window.AudioContext||window.webkitAudioContext)(); sortie=AC.createGain(); sortie.gain.value=0; sortie.connect(AC.destination);
+function allumer(){ // iPhone : sans ça, le bouton silencieux coupe tout le son du jeu (iOS 17+)
+  try{ if(navigator.audioSession) navigator.audioSession.type='playback' }catch(e){}
+  AC=new (window.AudioContext||window.webkitAudioContext)(); sortie=AC.createGain(); sortie.gain.value=0; sortie.connect(AC.destination);
   // glisse des skis : un souffle filtré, dont le volume et la clarté suivent la vitesse
   const n=AC.createBuffer(1,AC.sampleRate*3,AC.sampleRate), d=n.getChannelData(0), q=AC.sampleRate*.25; for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1; for(let i=0;i<q;i++){ const t=i/q; d[i]=d[i]*Math.sqrt(t)+d[d.length-q+i|0]*Math.sqrt(1-t) }
   const s=AC.createBufferSource(), f=AC.createBiquadFilter(), g=AC.createGain(); s.buffer=n; s.loop=true; s.loopEnd=3-.25; f.type='bandpass'; f.frequency.value=1400; f.Q.value=.6; g.gain.value=0; s.connect(f).connect(g).connect(sortie); s.start(); glisse={g:g.gain,f:f.frequency}; musique=AC.createGain(); musique.gain.value=.8; musique.connect(sortie) }
@@ -219,6 +221,8 @@ const NOMS=['Musique','Bruitages','Muet']; let mode=2;
 function regler(m,discret){ mode=m; son=m<2; musOk=m===0; clearTimeout(ts); if(son&&!AC) try{ allumer() }catch(e){ son=false }
   if(AC){ if(son){ AC.resume(); fondu(sortie.gain,1,.15); if(!discret) blip(660,.12) } else { fondu(sortie.gain,0,.12); ts=setTimeout(()=>AC.suspend(),700) } if(musOk&&son) jouerAir(ou<0?0:ou); else taireAir() }
   $('son').innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${['<path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.6" fill="currentColor"/><circle cx="17.5" cy="16" r="2.6" fill="currentColor"/>','<path d="M3 9v6h4l6 5V4L7 9z" fill="currentColor"/><path d="M17 8.5a5 5 0 010 7"/>','<path d="M3 9v6h4l6 5V4L7 9z" fill="currentColor"/><path d="M17 9l5 6M22 9l-5 6"/>'][m]}</svg><span>${NOMS[m]}</span>`; $('son').setAttribute('aria-label',`Son : ${NOMS[m]}. Appuyer pour changer`); etat.son=m; garder() }
+// Safari met le son en pause (appel, autre appli) et refuse de le relancer sans un toucher : on le relance au toucher suivant
+addEventListener('pointerdown',()=>{ if(AC&&son&&AC.state!=='running') AC.resume() },true);
 $('son').onclick=e=>{ regler((mode+1)%3); if(e.detail) $('jeu').focus({preventScroll:true}) };
 document.addEventListener('visibilitychange',()=>{ if(!AC||!son) return; clearTimeout(ts); if(document.hidden){ fondu(sortie.gain,0,.15); ts=setTimeout(()=>AC.suspend(),700) } else { AC.resume(); fondu(sortie.gain,1,.15) } });
 function sonSalto(){ [523,659,784,1047,1319].forEach((f,i)=>blip(f,.2,i*.065)); [2093,2637,3136].forEach((f,i)=>blip(f,.32,.36+i*.07)); blip(262,.35,.33); blip(392,.35,.33) }
