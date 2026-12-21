@@ -1163,6 +1163,8 @@ const fondu = (parametre, valeur, s) => {
 // Démarre le moteur audio. Les navigateurs exigent un geste de la
 // personne (un clic) avant de produire du son : on ne l'appelle qu'après.
 function allumer() {
+  // iPhone : sans ça, le bouton silencieux coupe tout le son du jeu (iOS 17 et suivants)
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
   audio = new (window.AudioContext || window.webkitAudioContext)();
   sortie = audio.createGain();
   sortie.gain.value = 0;
@@ -1230,6 +1232,10 @@ function regler(m, discret) {
   etat.son = m;
   sauvegarder();
 }
+
+// Safari met le son en pause (un appel, une autre appli) et refuse de le
+// relancer sans un geste de la personne : on le relance au toucher suivant.
+addEventListener('pointerdown', () => { if (audio && sonActif && audio.state !== 'running') audio.resume(); }, true);
 
 // Un clic sur le bouton passe au réglage suivant. Après un clic de souris
 // (e.detail > 0), on rend le clavier au jeu.

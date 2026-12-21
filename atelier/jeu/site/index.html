@@ -1204,6 +1204,17 @@ kbd {
     flex-wrap: wrap;
   }
 }
+/* Écran très bas (téléphone couché, clavier ouvert) : la fenêtre du prénom
+   défile au lieu de déborder, et on cache le dessin du bébé pour gagner de la place */
+@media (max-height: 480px) {
+  #berceau {
+    max-height: calc(100dvh - 16px);
+    overflow-y: auto;
+  }
+  #berceau .nid {
+    display: none;
+  }
+}
 /* Écran très bas (téléphone couché) : on cache la barre des étapes */
 @media (max-height: 560px) and (min-aspect-ratio: 1/1) {
   #carte {
