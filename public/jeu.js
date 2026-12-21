@@ -310,7 +310,7 @@ const ICONE_FLOCON = '<svg class="floc" viewBox="0 0 24 24" aria-hidden="true" s
 const estFait = k => !!etat.c[k];
 
 // Combien de sortes de surprises se cachent dans le décor (voir SURPRISES)
-const NB_SURPRISES = 22;
+const NB_SURPRISES = 23;
 const nbSurprises = () => Object.keys(etat.eg).length;
 const compteurOuvert = () => nbSurprises() > 2;  // le compteur reste secret jusqu'à la troisième trouvée
 
@@ -2227,6 +2227,7 @@ for (const x of [X_CHALET - 5, X_CHALET + 7, X_ARRIVEE - 5, X_ARRIVEE + 9]) {
   poser('affiche2', xEtape(4) + 9.5, -2.6, 1.05); poser('renne', xEtape(6) - 8, -1.5, .85); poser('renard', xEtape(6) + 8.5, -1.4, .7);
   poser('eglise', xEtape(8) + 9, -4.3, 1.15); poser('lampions', xEtape(7) + 8.5, -1.5, 1.0); poser('lampions', xEtape(7) - 8.5, -1.5, 1.0); poser('noel', xEtape(7) - 11, -2.9, 1.0); poser('neige', xEtape(7) - 6.4, -1.5, .95); poser('lampions', xEtape(9) - 8.5, -1.6, 1.0); poser('noel', xEtape(9) + 8, -3.1, .8);
   poser('margot', xEtape(7) + 13.6, -.95, .74);  // Margot se roule par terre à côté des churros
+  poser('dormeuse', xEtape(8) + 7.9, -1.1, .74);  // Une chatte fait la sieste sur son plaid, au village
   // Le niveau secret : le camp de base, les cordes de la paroi, les bouquetins
   poser('tente', xEtape(13) - 7.5, -2.9, 1); poser('feu', xEtape(13) - 5.4, -1.5, .8); poser('tente', xEtape(13) + 9, -3, .85);
   for (const i of [14, 15, 16]) poser('corde', xEtape(i) + 11, -1.7, .95);
@@ -2663,6 +2664,11 @@ const SURPRISES = {
     glissando(620, 1020, .14, 0, .14); glissando(1020, 520, .3, .13, .14);  // miaou, plus aigu que Casper
     jeter(X, H, -1, 10, ['#C9823F', '#EFC582', '#352A38'], 3);
     return 'Miaou Margot';
+  },
+  dormeuse: o => {
+    gigoter(o);
+    for (let i = 0; i < 6; i++) blip(i % 2 ? 98 : 110, .16, i * .15);  // elle ronronne
+    return 'Chut, elle dort.';
   },
   croco: (o, X, H) => {
     secouer(o);

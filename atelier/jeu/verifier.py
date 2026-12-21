@@ -225,7 +225,7 @@ def surprises(nav, nom, **k):
     g.wait_for_selector('body[data-complet]', state='attached', timeout=120000)
     g.click('#jouer')
     noms = g.evaluate('__jeu.surprises()')
-    assert len(noms) == 22 == g.evaluate("Number(document.getElementById('nE').textContent.split('/')[1])"), len(noms)
+    assert len(noms) == 23 == g.evaluate("Number(document.getElementById('nE').textContent.split('/')[1])"), len(noms)
     eg = lambda: len(partie(g).get('eg', {}))
     manque = set(noms)
     x = 5
@@ -262,7 +262,7 @@ def surprises(nav, nom, **k):
     assert all(r), 'le bandeau du haut déborde'
     photo(g, 'bandeau')
     assert not g.erreurs, g.erreurs[:3]
-    print(nom, ': 22 surprises trouvées')
+    print(nom, ': 23 surprises trouvées')
     g.context.close()
 
 
