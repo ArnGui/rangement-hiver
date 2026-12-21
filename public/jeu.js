@@ -1086,7 +1086,11 @@ function prendreRdv(k, t, agenda) {
   const iphone = /iPhone|iPad|iPod/.test(navigator.userAgent) || navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent);
   const fenetre = $('berceau');
   if (fenetre.open) return telecharger();
-  fenetre.innerHTML = `<form method="dialog"><h2>Dans quel agenda\u00a0?</h2><p>Le rendez-vous est prêt, il reste à cliquer sur Enregistrer.</p><div class="choix col"><a class="go" href="${google}" target="_blank" rel="noopener">Google Agenda</a><a href="${outlook}" target="_blank" rel="noopener">Outlook</a><button value="ics">${iphone?'Calendrier de l’iPhone':'Un autre agenda (fichier)'}</button><button value="">Annuler</button></div></form>`;
+  // Sur Android, le fichier passe en premier : il s'ouvre dans l'agenda du téléphone, quel qu'il soit (Samsung, Proton...)
+  const android = /Android/i.test(navigator.userAgent);
+  const boutons = [`<a${android?'':' class="go"'} href="${google}" target="_blank" rel="noopener">Google Agenda</a>`, `<a href="${outlook}" target="_blank" rel="noopener">Outlook</a>`];
+  const fichier = `<button value="ics"${android?' class="go"':''}>${iphone?'Calendrier de l’iPhone':android?'L’agenda de mon téléphone':'Un autre agenda (fichier)'}</button>`;
+  fenetre.innerHTML = `<form method="dialog"><h2>Dans quel agenda\u00a0?</h2><p>${android?'Touche ensuite le fichier téléchargé, puis choisis ton agenda.':'Le rendez-vous est prêt, il reste à cliquer sur Enregistrer.'}</p><div class="choix col">${android?fichier+boutons.join(''):boutons.join('')+fichier}<button value="">Annuler</button></div></form>`;
   fenetre.onclose = () => { if (fenetre.returnValue === 'ics') telecharger(); fenetre.innerHTML = ''; fenetre.returnValue = ''; $('jeu').focus({preventScroll:true}); };
   fenetre.querySelectorAll('a').forEach(a => a.onclick = () => setTimeout(() => fenetre.close(), 50));
   fenetre.showModal();
