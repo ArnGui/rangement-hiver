@@ -64,7 +64,7 @@ def parcours(nav, nom, **k):
     g = ouvrir(nav, nom, **k)
     photo(g, 'accueil')
     g.click('#jouer')
-    assert g.evaluate("document.querySelectorAll('.cubes button').length") == 10
+    assert g.evaluate("document.querySelectorAll('.cubes button').length") == 11  # 10 étapes et le chalet
     assert g.evaluate("getComputedStyle(document.getElementById('vest')).visibility") == 'hidden'
     aller(g, 0)
     photo(g, 'echauffement')
@@ -89,7 +89,7 @@ def parcours(nav, nom, **k):
         assert g.locator('.faits button').count() == g.evaluate('i=>ETAPES[i].d.length', i)
     p = partie(g)
     assert set(p['l']) == {'luge', 'masque', 'thermos', 'cape'}, p['l']
-    assert p['c']['0e'] and len(p['c']) == g.evaluate('ETAPES.reduce((n,e)=>n+e.d.length,1)')
+    assert p['c']['0e'] and len(p['c']) == g.evaluate('ETAPES.slice(0,10).reduce((n,e)=>n+e.d.length,1)')
     # Défaire un geste
     aller(g, 1)
     g.click('.faits button >> nth=0')
@@ -118,16 +118,29 @@ def parcours(nav, nom, **k):
     deborde(g)
     photo(g, 'chalet')
     assert g.locator('.bilan .ok').count() == 4
-    g.evaluate("document.querySelector('.grotte').scrollIntoView()")
-    photo(g, 'nerd')
-    with g.expect_navigation():
-        g.click('[data-a=secret]')
-    pret(g)
-    assert g.evaluate("document.querySelectorAll('.cubes button').length") == 18
-    assert partie(g)['h']['b'] == 'nerd'
-    avancer(g, .4)
+    # Tout est fait : il suffit d'aller à droite pour entrer dans la grotte
+    assert 'tout est fait' in g.inner_text('#carte h2').lower()
+    g.keyboard.press('Escape')
+    assert not partie(g)['secret']
+    g.keyboard.down('ArrowRight')
+    avancer(g, .7)
+    photo(g, 'entree')
+    g.evaluate("()=>{for(let i=0;i<900&&document.getElementById('carte').hidden;i++)__jeu.avancer(1/60,true)}")
+    g.keyboard.up('ArrowRight')
+    assert g.inner_text('#carte h2').lower() == 'la forteresse', g.inner_text('#carte h2')
+    assert g.evaluate("document.querySelectorAll('.cubes button').length") == 19
+    p = partie(g)
+    assert p['secret'] == 1 and p['h']['b'] == 'nerd'
     photo(g, 'grotte')
-    for i in range(10, 18):
+    # La montagne se gravit sans élan ni saut, de la première zone au sommet
+    for i in range(11, 19):
+        g.keyboard.press('Escape')
+        g.keyboard.down('ArrowRight')
+        g.evaluate("()=>{for(let i=0;i<1500&&document.getElementById('carte').hidden;i++)__jeu.avancer(1/60,true)}")
+        g.keyboard.up('ArrowRight')
+        assert g.is_visible('#carte'), i
+    assert g.evaluate('__jeu.sol(__jeu.x)') > g.evaluate('__jeu.sol(24+27*12)') + 20
+    for i in range(11, 19):
         aller(g, i)
         deborde(g)
         for c in g.locator('.abord input').all():
@@ -137,12 +150,16 @@ def parcours(nav, nom, **k):
                 if g.locator('#hibou [data-r="1"]').is_visible():
                     g.click('#hibou [data-r="1"]')
         assert g.evaluate("()=>[...document.querySelectorAll('.abord input')].every(c=>c.checked)"), i
-        if i in (13, 16):
-            photo(g, f'zone{i}')
+        photo(g, f'zone{i}')
     avancer(g, 3)
     photo(g, 'famille')
-    aller(g, 18)
-    assert g.locator('[data-a=secret]').count() == 0
+    aller(g, 19)
+    assert 'vraiment tout' in g.inner_text('#carte h2').lower()
+    photo(g, 'sommet')
+    g.click('[data-a=chalet]')
+    avancer(g, .4)
+    g.click('[data-a=tour]')
+    assert partie(g)['tour'] == 2 and g.evaluate('__jeu.x') < 10
     # Un tour complet de la longue piste, sans erreur
     g.keyboard.press('Escape')
     g.evaluate('()=>{for(let x=5;x<__jeu.L+3;x+=4){__jeu.poser(x);__jeu.avancer(1/60,true)}}')
@@ -156,6 +173,7 @@ def haltes(nav):
     g = ouvrir(nav, 'haltes', viewport={'width': 1280, 'height': 720})
     g.click('#jouer')
     ville = g.evaluate('__jeu.X_GEANTS')
+    assert g.evaluate('__jeu.airs()')  # chaque paysage a sa musique et ses couleurs
     # Chaque carte, avec le décor derrière elle
     RACCORD = [('Tes mots de passe', 'La forêt'), ('Ton navigateur', 'Le lac gelé'), ('Tes documents', 'Le lac gelé'), ('Tes trois copies', 'La grotte de glace'), ('Adieu Gmail', 'La ville des géants'), ('La double authentification', 'La forêt'), ('Ton téléphone', 'La forêt'), ('Ton argent', 'Le marché de Noël'), ('Ton ordi', 'Le village bien rangé'), ('Tes fichiers', 'Le village bien rangé'), ('Quitter les géants', 'La ville des géants'), ('Un chocolat', 'Le dernier refuge')]
     for (titre, decor), (nom, x) in zip(RACCORD, [(f'étape {i+1}', 24 + 27 * i - .9) for i in range(10)] + [('la ville', ville), ('le chalet', 24 + 270 - .9)]):
@@ -211,9 +229,9 @@ def plus_tard(nav):
     photo(g, 'proton')
     # Le raccourci caché
     g.keyboard.press('Escape')
-    with g.expect_navigation(timeout=8000):
-        g.keyboard.type('nerd')
-    pret(g)
+    g.keyboard.type('nerd')
+    g.wait_for_timeout(1900)
+    avancer(g, .3)
     assert partie(g)['secret'] == 1
     print('plus tard, serment refusé, raccourci : bons')
     g.context.close()
@@ -234,7 +252,7 @@ def conversion(nav):
     assert p['f'] == 77 and p['a'] == {'bnuit': 1} and p['noms']['0'] == '<b>Gérard</b>'
     assert set(p['l']) == {'luge', 'masque', 'cape'}
     assert 'rdv' not in p  # le geste du rendez-vous est déjà fait
-    assert any(int(re.match(r'\d+', k)[0]) >= 10 for k in p['c'])  # le geste du NAS attend au niveau secret
+    assert any(int(re.match(r'\d+', k)[0]) >= 11 for k in p['c'])  # le geste du NAS attend au niveau secret
     assert g.evaluate("!!localStorage.getItem('grand-rangement-v1')")
     assert not g.erreurs, g.erreurs[:3]
     print('conversion : bonne')

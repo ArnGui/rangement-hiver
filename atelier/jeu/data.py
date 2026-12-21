@@ -54,6 +54,7 @@ for e in ETAPES:
         r=[e['r'][0], f(e['r'][1])] if e['r'] else None,
         c=[f(e['c'][0]), f(e['c'][1])]))
 NB = len(jeu)
+jeu.append(dict(t='Le chalet', d=[], chalet=1))  # une halte sans geste, entre les étapes et le niveau secret
 
 # ---------- Le niveau secret ----------
 # Tous les gestes du guide, rangés par référence : '3d2', '3s0_1'...
@@ -89,7 +90,7 @@ def etendre(refs):
 
 
 liens = {}
-for z, e in enumerate(SECRET, NB):
+for z, e in enumerate(SECRET, NB + 1):
     D = list(etendre(e['d']))
     S = [[f(titre), list(etendre(L))] for titre, L in e['s']]
     for j, r in enumerate(D):

@@ -39,13 +39,10 @@ const $ = id => document.getElementById(id);
 
 // La piste est une ligne de gauche à droite. Chaque étape est un arrêt
 // sur cette ligne, et la position s'exprime en « x » (des mètres du jeu).
-// Le niveau secret (les zones après la 10e étape) n'existe que si on l'a
-// ouvert : sinon, on retire ses zones, et la piste s'arrête au chalet.
 const CLE_SAUVEGARDE = 'grand-rangement-v2';
-let secretOuvert = false;
-try { secretOuvert = !!JSON.parse(localStorage.getItem(CLE_SAUVEGARDE) || '{}').secret; } catch (e) {}
-if (!secretOuvert) ETAPES.length = NB_PRINCIPALES;
-const NB_ETAPES = ETAPES.length;  // 10, ou 18 avec le niveau secret
+// Les arrêts, dans l'ordre : 0 à 9 les étapes, 10 le chalet, 11 à 18 les
+// zones secrètes. Le suivant (NB_ETAPES) est le sommet, au bout de tout.
+const NB_ETAPES = ETAPES.length;
 const ECART_ETAPES = 27;          // distance entre deux arrêts
 const X_DEPART = 24;              // position du tout premier arrêt
 
@@ -53,24 +50,31 @@ const X_DEPART = 24;              // position du tout premier arrêt
 const CHAPITRES = [
   ['Les indispensables', '#6EC1E4', '#BFE3F3', 0],
   ['Quand tu veux',      '#F5AE82', '#FBD9C3', 4],
-  ['Niveau secret',      '#A98FDC', '#DDD1F3', NB_PRINCIPALES],
+  ['Niveau secret',      '#A98FDC', '#DDD1F3', NB_PRINCIPALES + 1],
 ];
 
 // À quel chapitre appartient l'étape n° i (en partant de 0) ?
 const chapitreDe = i => i < 4 ? 0 : i < NB_PRINCIPALES ? 1 : 2;
 
 // Les zones secrètes ont une lettre au lieu d'un numéro : A, B, C...
-const estSecrete = i => i >= NB_PRINCIPALES;
-const lettre = i => String.fromCharCode(65 + i - NB_PRINCIPALES);
-const numero = i => estSecrete(i) ? lettre(i) : i + 1;
-const nomEtape = i => estSecrete(i) ? 'Zone ' + lettre(i) : 'Étape ' + (i + 1);
+const estChalet = i => i === NB_PRINCIPALES;
+const estSecrete = i => i > NB_PRINCIPALES;
+const lettre = i => String.fromCharCode(64 + i - NB_PRINCIPALES);
+const numero = i => estChalet(i) ? '⌂' : estSecrete(i) ? lettre(i) : i + 1;
+const nomEtape = i => estChalet(i) ? 'Le chalet' : i === NB_ETAPES ? 'Le sommet' : estSecrete(i) ? 'Zone ' + lettre(i) : 'Étape ' + (i + 1);
 
 // Position x de l'arrêt n° i sur la piste
 const xEtape = i => X_DEPART + i * ECART_ETAPES;
 
-const X_ARRIVEE = xEtape(NB_ETAPES);           // le chalet d'arrivée, après la dernière étape
+const X_CHALET = xEtape(NB_PRINCIPALES);        // le chalet d'arrivée, après les 10 étapes
+const X_GROTTE = X_CHALET + ECART_ETAPES / 2;   // l'entrée de la grotte, juste à droite du chalet
+const X_ARRIVEE = xEtape(NB_ETAPES);           // le sommet, après la dernière zone secrète
 const LONGUEUR_TOUR = X_ARRIVEE + 46;          // longueur d'un tour complet, avant que la piste boucle
-const DENIVELE_TOUR = -1.7 * NB_ETAPES - 1.2;  // de combien on descend pendant un tour
+// L'altitude de chaque arrêt : on descend de 1,7 m par étape jusqu'au fond
+// de la grotte, puis on grimpe la montagne, de 4,5 m par zone, jusqu'au sommet.
+const ALTITUDES = [0];
+for (let i = 1; i <= NB_ETAPES; i++) ALTITUDES.push(ALTITUDES[i - 1] + (i <= NB_PRINCIPALES + 2 ? -1.7 : i === NB_PRINCIPALES + 3 ? 1 : 4.5));
+const DENIVELE_TOUR = ALTITUDES[NB_ETAPES] - 1.2;  // la différence de hauteur entre le début et la fin d'un tour
 
 // La personne a demandé à son système de limiter les animations
 // (réglage d'accessibilité) : on en tiendra compte partout.
@@ -203,7 +207,7 @@ if (etat.rdv && parseInt(etat.rdv.k) >= NB_ETAPES) delete etat.rdv;
 const nbGestesFaits = i => ETAPES[i].d.filter((_, j) => etat.c[i + 'd' + j]).length;
 
 // Une étape est bouclée quand tous ses gestes « D'abord » sont cochés.
-const etapeBouclee = i => nbGestesFaits(i) === ETAPES[i].d.length;
+const etapeBouclee = i => !estChalet(i) && nbGestesFaits(i) === ETAPES[i].d.length;
 
 // Combien de gestes « Pour aller plus loin » sont cochés à l'étape i ?
 const nbBonusFaits = i => Object.keys(etat.c)
@@ -264,7 +268,8 @@ const HABITS = {
 };
 
 // Le bonnet de nerd n'apparaît qu'au niveau secret
-if (secretOuvert) HABITS.b.l.push(['nerd', 'Nerd', 0, '#8BE04A']);
+const ajouterBonnet = () => { if (!HABITS.b.l.some(h => h[0] === 'nerd')) HABITS.b.l.push(['nerd', 'Nerd', 0, '#8BE04A']); };
+if (etat.secret) ajouterBonnet();
 
 // Combien d'étapes sont bouclées en tout ?
 const nbEtapesBouclees = () => ETAPES.filter((_, i) => etapeBouclee(i)).length;
@@ -318,8 +323,8 @@ const HALTE_GEANTS = 50;
 
 const X_PANNEAU = X_GEANTS - 5.6;  // le panneau à l'entrée de la ville
 
-// Les huit paysages traversés, de gauche à droite (un air de musique chacun)
-const LIEUX = ['La forêt', 'Le lac gelé', 'La ville des géants', 'Le village bien rangé', 'Le marché de Noël', 'La grotte de glace', 'Les sommets', 'Le dernier refuge'];
+// Les paysages traversés, de gauche à droite (un air de musique chacun)
+const LIEUX = ['La forêt', 'Le lac gelé', 'La ville des géants', 'Le village bien rangé', 'Le marché de Noël', 'La grotte de glace', 'Les sommets', 'Le dernier refuge', 'La grotte aux serveurs', 'Le camp de base', 'La paroi', 'La mer de nuages', 'Le sommet'];
 
 
 // ---------- 3. Relief de la piste ----------
@@ -340,7 +345,7 @@ function sol(x) {
   // Près des étapes, le sol reste plat. Avant la 5e, il l'est plus tôt : la ville
   // des géants s'y arrête aussi, et dans une pente la chouette glisserait pendant la lecture.
   const debutBosses = .21, finBosses = i === 3 ? .52 : .8;
-  const palier = j => -1.7 * j;                     // hauteur du plat de l'étape j : chaque étape est un peu plus bas
+  const palier = j => ALTITUDES[j];                 // hauteur du plat de l'arrêt j
 
   if (i < 0) return 1.2 * doux(borne(1 - (x - 9) / 9, 0, 1));  // le petit départ, avant la première étape
   if (i >= NB_ETAPES) return palier(NB_ETAPES);                 // l'arrivée, toute plate
@@ -350,7 +355,8 @@ function sol(x) {
   // Entre les deux : on descend en douceur d'un palier au suivant,
   // et on ajoute des bosses (des ondulations en sinus).
   const s = (t - debutBosses) / (finBosses - debutBosses);
-  const [nbBosses, hauteur] = bosses[i % bosses.length];
+  const [nbBosses, h] = bosses[i % bosses.length];
+  const hauteur = i > NB_PRINCIPALES + 1 ? h * .45 : h;  // des bosses plus douces dans la montée
   return lerp(palier(i), palier(i + 1), doux(s))
     + hauteur * Math.sin(s * Math.PI * 2 * nbBosses - Math.PI / 2) * Math.sin(s * Math.PI)
     + hauteur * Math.sin(s * Math.PI) * .6;
@@ -361,7 +367,10 @@ const pente = x => (sol(x + .05) - sol(x - .05)) / .1;
 
 // Hauteur du câble des télécabines, au fond du décor. Il suit la descente,
 // avec une légère ondulation...
-const hauteurCableBrute = x => -1.7 * (x - X_DEPART) / ECART_ETAPES + 6.4 + Math.sin(x * .24) * .12;
+const hauteurCableBrute = x => {
+  const q = (x - X_DEPART) / ECART_ETAPES, i = borne(Math.floor(q), 0, NB_ETAPES - 1);
+  return (q < 0 ? -1.7 * q : lerp(ALTITUDES[i], ALTITUDES[i + 1], Math.min(1, q - i))) + 6.4 + Math.sin(x * .24) * .12;
+};
 // ...et après l'arrivée, il remonte doucement pour rejoindre le début du tour suivant.
 const hauteurCable = x =>
   x > LONGUEUR_TOUR - 20 ? hauteurCableBrute(x - LONGUEUR_TOUR) + DENIVELE_TOUR :
@@ -384,7 +393,7 @@ let derniereFermee = -1;  // la dernière carte fermée, pour ne pas la rouvrir 
 let avanceSeule = false;  // vrai quand la chouette file seule vers l'étape suivante
 
 // Le petit cube numéroté d'une étape, dans la barre du bas
-const cubeEtape = (couleur, numero) => `<svg viewBox="0 0 32 36" aria-hidden="true"><g stroke="#D9305F" stroke-width="2" stroke-linejoin="round"><path d="M16 2l13 7v16l-13 8-13-8V9z" fill="${couleur}"/><path d="M3 9l13 8 13-8M16 17v16" fill="none"/></g><text x="16" y="13.8" text-anchor="middle" font-family="M,monospace" font-weight="800" font-size="12" fill="#33162B">${numero}</text></svg>`;
+const cubeEtape = (couleur, numero) => `<svg viewBox="0 0 32 36" aria-hidden="true"><g stroke="#D9305F" stroke-width="2" stroke-linejoin="round"><path d="M16 2l13 7v16l-13 8-13-8V9z" fill="${couleur}"/><path d="M3 9l13 8 13-8M16 17v16" fill="none"/></g>${numero==='⌂'?'<path d="M9.500 9.500L16 4.500l6.500 5v4.500h-13z" fill="#D9305F"/>':`<text x="16" y="13.8" text-anchor="middle" font-family="M,monospace" font-weight="800" font-size="12" fill="#33162B">${numero}</text>`}</svg>`;
 
 // Redessine la barre du bas (les cubes des étapes, les flèches) et les
 // compteurs du haut. On l'appelle après chaque changement.
@@ -399,8 +408,8 @@ function majPiste() {
 
   // Un cube par étape : couleur vive si bouclée, pâle si commencée, blanc sinon.
   // Puis les flèches précédente / suivante, avec le nom de l'endroit au milieu.
-  $('piste').innerHTML=`<div class="cubes">${ETAPES.map((e,i)=>`<button data-i="${i}" class="${etapeIci===i?'ici':''}" aria-label="Aller à : ${e.t}${etapeBouclee(i)?' (terminée)':''}" title="${e.t}">${cubeEtape(etapeBouclee(i)?CHAPITRES[chapitreDe(i)][1]:nbGestesFaits(i)?CHAPITRES[chapitreDe(i)][2]:'#fff',numero(i))}</button>`).join('')}</div>
-  <div class="pas"><button data-i="${Math.ceil(etapeIci)-1}" aria-label="Étape précédente" ${horsEtape||!etapeIci?'disabled':''}>${fleche('M15 5l-7 7 7 7')}</button><button data-liste>${horsEtape?'Départ':etapeIci===NB_ETAPES?'Arrivée':etapeIci===3.5?'La ville':estSecrete(etapeIci)?nomEtape(etapeIci):`Étape ${etapeIci+1} sur ${NB_PRINCIPALES}`} ${fleche('M5 15l7-7 7 7')}</button><button data-i="${horsEtape?0:Math.floor(etapeIci)+1}" aria-label="Étape suivante" ${etapeIci===NB_ETAPES?'disabled':''}>${fleche('M9 5l7 7-7 7')}</button></div>`;
+  $('piste').innerHTML=`<div class="cubes">${ETAPES.map((e,i)=>estSecrete(i)&&!etat.secret?'':`<button data-i="${i}" class="${etapeIci===i?'ici':''}" aria-label="Aller à : ${e.t}${etapeBouclee(i)?' (terminée)':''}" title="${e.t}">${cubeEtape(etapeBouclee(i)?CHAPITRES[chapitreDe(i)][1]:nbGestesFaits(i)?CHAPITRES[chapitreDe(i)][2]:'#fff',numero(i))}</button>`).join('')}</div>
+  <div class="pas"><button data-i="${Math.ceil(etapeIci)-1}" aria-label="Étape précédente" ${horsEtape||!etapeIci?'disabled':''}>${fleche('M15 5l-7 7 7 7')}</button><button data-liste>${horsEtape?'Départ':etapeIci===3.5?'La ville':etapeIci>=NB_PRINCIPALES?nomEtape(etapeIci):`Étape ${etapeIci+1} sur ${NB_PRINCIPALES}`} ${fleche('M5 15l7-7 7 7')}</button><button data-i="${horsEtape?0:Math.floor(etapeIci)+1}" aria-label="Étape suivante" ${etapeIci===NB_ETAPES?'disabled':''}>${fleche('M9 5l7 7-7 7')}</button></div>`;
 
   // Les compteurs du haut : gestes faits, flocons à dépenser, pubs renversées
   $('nG').textContent = Object.values(etat.c).filter(Boolean).length;
@@ -441,7 +450,8 @@ function ouvrir(i) {
   carte.className = 'on';
   blip(520, .08); blip(780, .1, .07);  // petit « ding-dong »
 
-  if (i === NB_ETAPES) return arrivee();
+  if (i === NB_ETAPES) return sommet();
+  if (estChalet(i)) return arrivee();
   if (i === HALTE_GEANTS) return geants();
 
   if (!estSecrete(i)) return renduEtape(i);
@@ -454,10 +464,10 @@ function ouvrir(i) {
   // Une zone secrète : en-tête, gestes « D'abord »,
   // matériel, bloc « Pour aller plus loin », la chouette, puis les boutons.
   carte.innerHTML=`<article style="--pc:${couleurPale}" aria-label="${etape.t}"><header><small><span>${nomChapitre} · zone ${lettre(i)}</span><span class="nb">≈ ${etape.u}</span></small><h2>${etape.t}</h2><p>${etape.p}</p></header>
-  <div class="corps">${i===NB_PRINCIPALES?'<p class="note">Ici, plus personne ne te tient la main. Rien n’est obligatoire, et tout prend plus de temps.</p>':''}<div class="abord"><h3>D’abord <i>si tu ne fais que ça, c’est déjà bien</i></h3>${etape.d.map((t,j)=>caseACocher(i+'d'+j,t)).join('')}</div>
+  <div class="corps">${i===NB_PRINCIPALES+1?'<p class="note">Ici, plus personne ne te tient la main. Rien n’est obligatoire, et tout prend plus de temps.</p>':''}<div class="abord"><h3>D’abord <i>si tu ne fais que ça, c’est déjà bien</i></h3>${etape.d.map((t,j)=>caseACocher(i+'d'+j,t)).join('')}</div>
   <p class="note"><strong>Il te faut :</strong> ${etape.n}</p>${etape.w?`<p class="note">${etape.w}</p>`:''}
   <details class="plus" ${etapeBouclee(i)?'open':''}><summary><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3.400" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9l7 7 7-7"/></svg><span><b>Pour aller plus loin</b><i>${etape.s.map(s=>s[0]).join(', ')}</i></span><em id="suiteN">${nbBonusFaits(i)} / ${nbBonus}</em></summary>${etape.s.map((s,a)=>`<h3>${s[0]}</h3>${s[1].map((t,j)=>caseACocher(i+'s'+a+'_'+j,t)).join('')}`).join('')}${etape.i?`<p class="note">${etape.i}</p>`:''}</details></div>
-  <div id="hibou" hidden></div><footer><button data-a="fermer">Fermer</button><button class="go" data-a="suite">${i<NB_ETAPES-1?'Halte suivante →':'Vers le chalet →'}</button></footer></article>`;
+  <div id="hibou" hidden></div><footer><button data-a="fermer">Fermer</button><button class="go" data-a="suite">${i<NB_ETAPES-1?'Halte suivante →':'Vers le sommet →'}</button></footer></article>`;
 }
 
 // ---- Les 10 étapes : un geste à la fois ----
@@ -493,7 +503,7 @@ function renduEtape(i, sansAnimation) {
   const pied = k ?
     `<button data-a="${k===ECHAUFFEMENT?'passer':'plustard'}">${k===ECHAUFFEMENT?'Passer':'Plus tard'}</button><button class="go" data-fait="${k}">C’est fait ✓</button>` :
     i === 3 ? '<button data-a="chalet">M’arrêter là</button><button class="go" data-a="suite">Continuer à skier →</button>' :
-    `<button data-a="fermer">Fermer</button><button class="go" data-a="suite">${i<NB_ETAPES-1?'Halte suivante →':'Vers le chalet →'}</button>`;
+    `<button data-a="fermer">Fermer</button><button class="go" data-a="suite">${i<NB_PRINCIPALES-1?'Halte suivante →':'Vers le chalet →'}</button>`;
 
   $('carte').innerHTML=`<article class="${sansAnimation?'fixe':''}" style="--pc:${couleurPale}" aria-label="${etape.t}"><header><small><span>${nomChapitre} · étape ${i+1} sur ${NB_PRINCIPALES}</span><span class="nb">≈ ${etape.u}</span></small><h2>${etape.t}</h2><p>${etape.p}</p><button class="croix" data-a="fermer" aria-label="Fermer">×</button></header>
   <div class="corps">${faits?`<div class="faits">${faits}</div>`:''}${geste}${savoir?`<div class="savoirs">${bouclee?'<small>En savoir plus</small>':''}${savoir}</div>`:''}</div>
@@ -521,11 +531,22 @@ function arrivee() {
   const promesses = ETAPES.map((_, i) => i).filter(i => etat.j[i] && !etapeBouclee(i));
   const essentiels = [['Bitwarden', '0d1'], ['Firefox', '1d0'], ['LibreOffice', '2d0'], ['Tes trois copies', '3d3']];
   const s = n => n > 1 ? 's' : '';  // un « s » au pluriel
+  const manque = ETAPES.findIndex((_, i) => i < NB_PRINCIPALES && !etapeBouclee(i));  // la première étape à finir (-1 : aucune)
+  const tout = manque < 0;
+  const nerd = `<div class="grotte"><h3>Tu te sens un peu nerd ?</h3><p>La piste continue à droite, dans la grotte. Au bout, une montagne. Rien d’obligatoire.</p>${tout?'':'<button data-a="suite">Entrer dans la grotte →</button>'}</div>`;
 
-  $('carte').innerHTML=`<article style="--pc:#FBEE86"><header><small><span>Arrivée</span></small><h2>${nbGestes?'Un chocolat chaud':'Un chocolat tiède'}</h2><p>${nbGestes?`${nbBouclees} étape${s(nbBouclees)} bouclée${s(nbBouclees)}, ${nbGestes} geste${s(nbGestes)} fait${s(nbGestes)}, ${etat.f} flocon${s(etat.f)} et ${etat.p} pub${s(etat.p)} au tapis.${bebesNes().length?` ${pluriel(bebesNes().length,'bébé')} au chaud.`:''}`:`Zéro geste, ${etat.f} flocon${s(etat.f)}. Belle descente. Et tes mots de passe, on en parle ?`}</p></header>
-  <div class="corps"><div class="bilan">${essentiels.map(([t, k]) => `<button data-va="${parseInt(k)}" class="${estFait(k)?'ok':''}"><b>${t}</b><i>${estFait(k)?'Fait ✓':'Y aller'}</i></button>`).join('')}</div><div id="blocrdv">${blocRdv()}</div>${promesses.length?`<h3>Tu m’as fait ${promesses.length} promesse${s(promesses.length)}</h3><p>Je les ai notées. J’ai une très bonne mémoire, et de grands yeux.</p><p class="prom">${promesses.map(i=>`<button data-va="${i}">${ETAPES[i].t}</button>`).join('')}</p>`:''}${pli('Et après : la routine', `<p>Le grand rangement ne se refait pas. Ces huit gestes, une fois par trimestre, suffisent.</p><ul>${ROUTINE.map(r=>`<li>${r}</li>`).join('')}</ul>`)}${pli('Tu veux tout, dans le détail ?', '<p>Voici le guide complet à imprimer, en 13 étapes : <a href="guide/Le-grand-rangement-d-hiver.pdf">en couleur</a> ou <a href="guide/Le-grand-rangement-d-hiver_eco-encre.pdf">en éco-encre</a>.</p>')}
-  ${secretOuvert?'':'<div class="grotte"><h3>Tu te sens un peu nerd ?</h3><p>Linux, NAS, chiffrement. Rien d’obligatoire.</p><button data-a="secret">Entrer dans la grotte</button></div>'}</div>
-  <footer><button data-a="infos">Sources</button><button class="go" data-a="suite">Repartir pour un tour →</button></footer></article>`;
+  $('carte').innerHTML=`<article style="--pc:#FBEE86"><header><small><span>Arrivée</span></small><h2>${tout?'C’est super, tout est fait !':nbGestes?'Un chocolat chaud':'Un chocolat tiède'}</h2><p>${tout?'Installe-toi, tu l’as mérité. ':''}${nbGestes?`${nbBouclees} étape${s(nbBouclees)} bouclée${s(nbBouclees)}, ${nbGestes} geste${s(nbGestes)} fait${s(nbGestes)}, ${etat.f} flocon${s(etat.f)} et ${etat.p} pub${s(etat.p)} au tapis.${bebesNes().length?` ${pluriel(bebesNes().length,'bébé')} au chaud.`:''}`:`Zéro geste, ${etat.f} flocon${s(etat.f)}. Belle descente. Et tes mots de passe, on en parle ?`}</p></header>
+  <div class="corps">${tout?nerd:''}<div class="bilan">${essentiels.map(([t, k]) => `<button data-va="${parseInt(k)}" class="${estFait(k)?'ok':''}"><b>${t}</b><i>${estFait(k)?'Fait ✓':'Y aller'}</i></button>`).join('')}</div><div id="blocrdv">${blocRdv()}</div>${promesses.length?`<h3>Tu m’as fait ${promesses.length} promesse${s(promesses.length)}</h3><p>Je les ai notées. J’ai une très bonne mémoire, et de grands yeux.</p><p class="prom">${promesses.map(i=>`<button data-va="${i}">${ETAPES[i].t}</button>`).join('')}</p>`:''}${pli('Et après : la routine', `<p>Le grand rangement ne se refait pas. Ces huit gestes, une fois par trimestre, suffisent.</p><ul>${ROUTINE.map(r=>`<li>${r}</li>`).join('')}</ul>`)}${pli('Tu veux tout, dans le détail ?', '<p>Voici le guide complet à imprimer, en 13 étapes : <a href="guide/Le-grand-rangement-d-hiver.pdf">en couleur</a> ou <a href="guide/Le-grand-rangement-d-hiver_eco-encre.pdf">en éco-encre</a>.</p>')}
+  ${tout?'':nerd}</div>
+  <footer><button data-a="tour">Refaire un tour</button>${tout?'<button class="go" data-a="suite">Entrer dans la grotte →</button>':`<button class="go" data-va="${manque}">Finir l’étape ${manque+1} →</button>`}</footer></article>`;
+}
+
+// La carte du sommet, au bout du niveau secret
+function sommet() {
+  const zones = ETAPES.filter((_, i) => estSecrete(i) && etapeBouclee(i)).length;
+  $('carte').innerHTML=`<article style="--pc:#DDD1F3"><header><small><span>Le sommet</span></small><h2>${zones===8?'Tu as tout fait. Vraiment tout.':'Quelle vue !'}</h2><p>D’ici, les géants du Net ont l’air tout petits.</p></header>
+  <div class="corps"><p class="note">${zones} zone${zones>1?'s':''} secrète${zones>1?'s':''} bouclée${zones>1?'s':''} sur 8.${zones===8?' Maintenant, éteins l’ordi et va dehors.':' Le reste t’attendra : la montagne ne bouge pas.'}</p></div>
+  <footer><button data-a="chalet">Retour au chalet</button><button class="go" data-a="suite">Refaire un tour →</button></footer></article>`;
 }
 
 // La carte « À propos » : les outils, le PDF, les données, les sources, les remerciements.
@@ -623,7 +644,7 @@ function liste() {
   const carte = $('carte');
   carte.hidden = false;
   carte.className = 'on';
-  carte.innerHTML=`<article style="--pc:#BFE3F3"><header><small><span>La piste</span></small><h2>Toutes les étapes</h2></header><div class="corps etapes">${ETAPES.map((e,i)=>`<button data-va="${i}">${cubeEtape(etapeBouclee(i)?CHAPITRES[chapitreDe(i)][1]:nbGestesFaits(i)?CHAPITRES[chapitreDe(i)][2]:'#fff',numero(i))}<b>${e.t}</b><span>${etapeBouclee(i)?'Bouclée':nbGestesFaits(i)?`${nbGestesFaits(i)} / ${e.d.length}`:'≈ '+e.u}</span></button>`).join('')}</div><footer><button class="go" data-a="fermer">Retour à la piste</button></footer></article>`;
+  carte.innerHTML=`<article style="--pc:#BFE3F3"><header><small><span>La piste</span></small><h2>Toutes les étapes</h2></header><div class="corps etapes">${ETAPES.map((e,i)=>estSecrete(i)&&!etat.secret?'':`<button data-va="${i}">${cubeEtape(etapeBouclee(i)?CHAPITRES[chapitreDe(i)][1]:nbGestesFaits(i)?CHAPITRES[chapitreDe(i)][2]:'#fff',numero(i))}<b>${e.t}</b><span>${etapeBouclee(i)?'Bouclée':nbGestesFaits(i)?`${nbGestesFaits(i)} / ${e.d.length}`:e.u?'≈ '+e.u:'Arrivée'}</span></button>`).join('')}</div><footer><button class="go" data-a="fermer">Retour à la piste</button></footer></article>`;
 }
 
 // Le berceau : une fenêtre pour choisir le prénom de chaque bébé
@@ -896,7 +917,7 @@ $('carte').addEventListener('change', ev => {
 function partir() {
   const i = carteOuverte;
   const repartir = () => { fermer(); avanceSeule = true; bloque = false; };
-  if (i < 0 || i >= NB_ETAPES || etapeBouclee(i) || etat.o['p' + i]) return repartir();
+  if (i < 0 || i >= NB_ETAPES || estChalet(i) || etapeBouclee(i) || etat.o['p' + i]) return repartir();
 
   const facultative = estSecrete(i);  // au niveau secret, on peut passer sans promettre
   if (facultative && nbGestesFaits(i)) return repartir();
@@ -1119,8 +1140,8 @@ $('carte').addEventListener('click', ev => {
   if (action === 'fermer') fermer();
   if (action === 'suite' || action === 'plustard') partir();
   if (action === 'passer') { etat.o.echp = 1; sauvegarder(); renduEtape(0, 1); }
-  if (action === 'chalet') aller(NB_ETAPES);
-  if (action === 'secret') ouvrirSecret();
+  if (action === 'chalet') aller(NB_PRINCIPALES);
+  if (action === 'tour') refaireTour();
   if (action === 'infos') infos();
   if (action === 'glisse') { chausser(); vestiaire(); }
   if (action === 'zero') {
@@ -1130,21 +1151,21 @@ $('carte').addEventListener('click', ev => {
       return;
     }
     confirmeZero = 0;
-    etat = Object.assign(partieVierge(), { secret: etat.secret });  // le niveau secret reste ouvert
+    etat = partieVierge();
     equiper(); sauvegarder(); majPiste(); fermer(); aller(-1);
     for (let i = 0; i < NB_ETAPES; i++) pancarte(i);
   }
 });
 
-// Ouvre le niveau secret : la piste s'allonge, donc on recharge la page,
-// puis on arrive directement à l'entrée de la grotte.
-function ouvrirSecret() {
-  if (secretOuvert) return aller(NB_PRINCIPALES);
+// Le niveau secret s'ouvre tout seul quand on entre dans la grotte : ses
+// zones apparaissent dans la barre du bas, et le bonnet de nerd est offert.
+function decouvrirSecret() {
   etat.secret = 1;
-  etat.h.b = 'nerd';  // le bonnet, offert
-  sauvegarder();
-  try { sessionStorage.setItem('entree', 1); } catch (e) {}
-  location.reload();
+  ajouterBonnet();
+  etat.h.b = 'nerd';
+  equiper(); sauvegarder(); majPiste();
+  bravo('Niveau secret ! Tu gagnes le bonnet de nerd.', 3600);
+  [392, 494, 587, 784, 988].forEach((f, i) => blip(f, .18, i * .09));
 }
 
 // La barre du bas : un cube ou une flèche mène à une étape, le bouton du milieu ouvre la liste
@@ -1358,7 +1379,7 @@ const AIRS = {
 };
 
 // L'air de chacun des huit paysages (dans l'ordre de LIEUX)
-const PAR_LIEU = ['vent', 'sapin', 'sombre', 'houx', 'voeux', 'cloches', 'nuit', 'nuit'];
+const PAR_LIEU = ['vent', 'sapin', 'sombre', 'houx', 'voeux', 'cloches', 'nuit', 'nuit', 'sombre', 'houx', 'sapin', 'nuit', 'cloches'];
 
 // Position de chaque note dans la gamme, en demi-tons à partir de do
 const DEMI_TONS = { C: 0, 'C#': 1, D: 2, 'D#': 3, E: 4, F: 5, 'F#': 6, G: 7, 'G#': 8, A: 9, 'A#': 10, B: 11 };
@@ -1529,7 +1550,7 @@ addEventListener('keydown', e => {
   else if (k === 'escape') fermer();
   // Le raccourci caché : taper « nerd »
   tapees = (tapees + k).slice(-4);
-  if (tapees === 'nerd' && !secretOuvert) { bravo('Ah. Quelqu’un a lu le code source.', 1800); setTimeout(ouvrirSecret, 1500); }
+  if (tapees === 'nerd' && !etat.secret) { bravo('Ah. Quelqu’un a lu le code source.', 1800); setTimeout(() => aller(NB_PRINCIPALES + 1), 1500); }
 });
 let tapees = '';
 
@@ -1624,6 +1645,7 @@ try { GL = new THREE.WebGLRenderer({ canvas: $('jeu'), antialias: (devicePixelRa
 // D'ici là, elles ne font rien (ou le minimum).
 let toucher = () => false;   // le doigt touche-t-il un objet du décor ?
 let fete = () => {};         // feu d'artifice quand une étape est bouclée
+let refaireTour = () => aller(-1);  // retour au départ, pour un nouveau tour
 let pancarte = () => {};     // redessine la pancarte d'une étape
 let aller = i => { fermer(); ouvrir(borne(i, 0, NB_ETAPES)); };  // aller à l'étape i
 
@@ -1964,15 +1986,20 @@ const PAYSAGES = [
   [avant(5), 0],          // la forêt          étapes 6 et 7
   [avant(7), 4],          // le marché         étape 8
   [avant(8), 3],          // le village        étapes 9 et 10
-  ...(secretOuvert ? [[avant(10), 5], [avant(12), 6], [avant(16), 7]] : [[avant(10), 7]]),  // la grotte, les sommets, le refuge
+  [avant(10), 7],         // le refuge         le chalet
+  [X_GROTTE, 8],          // la grotte         zones A et B
+  [avant(13), 9],         // le camp de base   zone C, le pied de la montagne
+  [avant(14), 10],        // la paroi          zones D à F
+  [avant(17), 11],        // la mer de nuages  zones G et H
+  [avant(19), 12],        // le sommet
 ];
 const BORD = [...PAYSAGES.slice(1).map(p => p[0]), LONGUEUR_TOUR - 18];  // après le dernier, le tour suivant recommence
 const rang = x => BORD.filter(b => x >= b).length;                       // combien de bords on a déjà passés
 const paysage = r => PAYSAGES[r % PAYSAGES.length][1];
 const lieu = x => paysage(rang(x));                                      // le paysage à la position x
 // Couleur du ciel et de la lumière dans chaque paysage (on passe de l'une à l'autre en fondu)
-const CIEL = ['#CDEBEA', '#D6E9FB', '#C4C0D0', '#FFE2BF', '#F2B4C4', '#5C9DB4', '#A5B6EA', '#5F68BC'].map(c => new THREE.Color(c));
-const LUM = ['#eaf3ff', '#f2f8ff', '#dedbe8', '#fff0dc', '#ffe4e2', '#c8e6f2', '#dfe3ff', '#c9cdfb'].map(c => new THREE.Color(c));
+const CIEL = ['#CDEBEA', '#D6E9FB', '#C4C0D0', '#FFE2BF', '#F2B4C4', '#5C9DB4', '#A5B6EA', '#5F68BC', '#4B3A78', '#F9C9A6', '#BCD4F6', '#8E9BE8', '#39418F'].map(c => new THREE.Color(c));
+const LUM = ['#eaf3ff', '#f2f8ff', '#dedbe8', '#fff0dc', '#ffe4e2', '#c8e6f2', '#dfe3ff', '#c9cdfb', '#cdbcf5', '#ffe9d6', '#f0f5ff', '#e2e4ff', '#c4c9fb'].map(c => new THREE.Color(c));
 const teinte = new THREE.Color();  // une couleur de travail, réutilisée à chaque image
 
 // L'arrière-plan : montagnes, tours, maisons, roches. Toujours debout (fige),
@@ -1990,6 +2017,9 @@ for (let x = -24, i = 0; x < LONGUEUR_TOUR - 24; i++) {
   }
   else if (l === 4) { fond(['maison2', 'maison1', 'maison2', 'maison3'][i % 4], x, -5.4 + (i % 2) * .2, alea(.85, 1.15), -.1); x += 2.9; }  // marché : des maisons serrées
   else if (l === 5) { fond('roche', x, -5.85 + (i % 3) * .2, alea(1.1, 1.5), -.9); fond('stalac', x + 1.5, -4.3 + (i % 2) * .5, alea(1.0, 1.5), alea(5.6, 6.6)); x += 4.4; }  // grotte : roches et stalactites
+  else if (l === 8) { fond(i % 2 ? 'baie' : 'roche', x, -5.6 + (i % 3) * .2, i % 2 ? alea(.95, 1.25) : alea(1.0, 1.3), i % 2 ? -.2 : -.9); fond('stalac', x + 1.2, -4.3 + (i % 2) * .5, alea(1.0, 1.5), alea(5.6, 6.6)); x += 3.4; }  // grotte aux serveurs
+  else if (l === 10) { fond('falaise', x, -5.7 + (i % 3) * .25, alea(1.0, 1.4), -2.6); x += 4.6; }  // la paroi : des falaises serrées
+  else if (l === 11) { fond('mont3', x, -5.9, alea(.8, 1.1), -3.4); fond('mernuage', x + 2, -5.1 + (i % 2) * .5, alea(.9, 1.2), -1.4); x += 5.6; }  // des pics qui dépassent des nuages
   else { fond(i % 3 === 1 ? 'mont1' : 'mont3', x, -5.8 + (i % 3) * .2, alea(1.1, 1.45), -.8); x += 6.4; }          // sommets et refuge
 }
 
@@ -1998,15 +2028,15 @@ for (let x = -24, i = 0; x < LONGUEUR_TOUR - 24; i++) {
 const ciel = [];
 for (let x = -14, i = 0; x < LONGUEUR_TOUR - 22; i++) {
   const l = lieu(x);
-  const n = l === 2 ? 'smog' : l === 5 ? 'chauve' : l > 5 ? (i % 16 === 5 ? 'lune' : 'etoile') : l === 4 ? (i % 3 ? 'etoile' : 'nuage') : i % 5 === 2 ? 'soleil' : 'nuage';
+  const n = l === 2 ? 'smog' : l === 5 || l === 8 ? 'chauve' : l === 9 || l === 10 ? (i % 5 === 2 ? 'soleil' : 'nuage') : l > 5 ? (i % 16 === 5 ? 'lune' : 'etoile') : l === 4 ? (i % 3 ? 'etoile' : 'nuage') : i % 5 === 2 ? 'soleil' : 'nuage';
   const m = plan(n, n === 'etoile' ? alea(.5, .9) : alea(.75, 1.1));
-  m.position.set(x + alea(-1.5, 1.5), sol(x) + (l === 2 ? alea(5.2, 7.6) : l === 5 ? alea(3.6, 5) : alea(4.2, 7.6)), l === 5 ? -3.6 : -4.9 + (i % 3) * .4);
+  m.position.set(x + alea(-1.5, 1.5), sol(x) + (l === 2 ? alea(5.2, 7.6) : l === 5 || l === 8 ? alea(3.6, 5) : alea(4.2, 7.6)), l === 5 || l === 8 ? -3.6 : -4.9 + (i % 3) * .4);
   S.add(m);
   ciel.push({ m, y: m.position.y, ph: alea(0, 9), x: m.position.x });
-  x += l === 5 ? 7 : l > 5 ? 3.1 : l === 4 ? 4 : l === 2 ? 6.5 : 7.5;  // espacement selon le paysage
+  x += l === 5 || l === 8 ? 7 : l === 9 || l === 10 ? 6.5 : l > 5 ? 3.1 : l === 4 ? 4 : l === 2 ? 6.5 : 7.5;  // espacement selon le paysage
 }
 // Des aurores boréales, à moitié transparentes, vers la fin
-for (const x of [...(secretOuvert ? [xEtape(16) - 6, xEtape(16) + 7] : []), X_ARRIVEE - 5, X_ARRIVEE + 9]) {
+for (const x of [X_CHALET - 5, X_CHALET + 7, X_ARRIVEE - 5, X_ARRIVEE + 9]) {
   const m = plan('aurore', 1.25);
   m.material = m.material.clone();
   m.material.transparent = true;
@@ -2022,13 +2052,13 @@ for (const x of [...(secretOuvert ? [xEtape(16) - 6, xEtape(16) + 7] : []), X_AR
 // paysage, sauf juste devant les panneaux d'étape (pour qu'on les voie).
 {
   // Ce qu'on sème dans chaque paysage, et l'écart entre deux objets [minimum, maximum]
-  const SEME = [['fir1','fir3','fir1','fir2','fir3'], ['bouleau','bouleau','rocher','fir2','bouleau'], ['mort','camera','rocher','mort','camera'], ['maison1','maison2','maison3','fir2','neige'], ['stand','fir2','stand2','neige','fir1'], ['cristal','rocher','cristal','cristal','rocher'], ['fir2','rocher','fir2','fanion','rocher'], ['fir1','neige','fir2','rocher','fir3']];
-  const PASX = [[.55,1.3], [1.5,2.7], [2.2,3.6], [1.6,2.3], [2.2,3.0], [1.5,2.6], [1.6,2.9], [1.2,2.2]];
+  const SEME = [['fir1','fir3','fir1','fir2','fir3'], ['bouleau','bouleau','rocher','fir2','bouleau'], ['mort','camera','rocher','mort','camera'], ['maison1','maison2','maison3','fir2','neige'], ['stand','fir2','stand2','neige','fir1'], ['cristal','rocher','cristal','cristal','rocher'], ['fir2','rocher','fir2','fanion','rocher'], ['fir1','neige','fir2','rocher','fir3'], ['violet','champi','violet','rocher','champi'], ['fir2','rocher','tente','fir3','rocher'], ['rocher','fir2','rocher','rocher','fanion'], ['rocher','fanion','rocher','fir2','rocher'], ['rocher','fir2','rocher','fanion','rocher']];
+  const PASX = [[.55,1.3], [1.5,2.7], [2.2,3.6], [1.6,2.3], [2.2,3.0], [1.5,2.6], [1.6,2.9], [1.2,2.2], [1.5,2.6], [2,3.2], [2.2,3.6], [2.4,3.8], [2,3.2]];
   let n = 0;
   for (let x = -18; x < LONGUEUR_TOUR - 21; n++) {
     const l = lieu(x);
     const i = Math.round((x - X_DEPART) / ECART_ETAPES);  // l'étape la plus proche
-    const devantUnPanneau = i >= 0 && Math.abs(x - xEtape(i) - .6) < 4.4 || Math.abs(x - X_GEANTS - 2) < 3.4 || Math.abs(x - X_PANNEAU) < 2.6;
+    const devantUnPanneau = i >= 0 && Math.abs(x - xEtape(i) - .6) < 4.4 || Math.abs(x - X_GEANTS - 2) < 3.4 || Math.abs(x - X_PANNEAU) < 2.6 || Math.abs(x - X_GROTTE - 1) < 5 || Math.abs(x - X_CHALET - 3) < 6;
     const enVille = l === 3 || l === 4;  // au village et au marché, les objets alternent dans l'ordre
     const z = enVille ? alea(-4.6, -3) : alea(-4.9, -1.9);
     const objet = SEME[l][enVille ? n % 5 : Math.floor(alea(0, 4.99))];
@@ -2039,7 +2069,7 @@ for (const x of [...(secretOuvert ? [xEtape(16) - 6, xEtape(16) + 7] : []), X_AR
   // Deux petits objets au bord de la piste, côté joueur, entre chaque étape
   for (let i = 0; i <= NB_ETAPES; i++) for (const d of [6.5, 11.5]) if (xEtape(i) - ECART_ETAPES + d > 9) {
     const x = xEtape(i) - ECART_ETAPES + d + alea(-1, 1), l = lieu(x);
-    poser(l === 5 ? 'cristal' : l === 2 || alea() > .6 ? 'rocher' : 'fir2', x, 1.75, alea(.42, .6) * (l === 5 ? .8 : 1));
+    poser(l === 5 ? 'cristal' : l === 8 ? 'champi' : l === 2 || alea() > .6 ? 'rocher' : 'fir2', x, 1.75, alea(.42, .6) * (l === 5 ? .8 : 1));
   }
 
   // La glace du lac : une forme en amande, plus large au milieu
@@ -2066,8 +2096,14 @@ for (const x of [...(secretOuvert ? [xEtape(16) - 6, xEtape(16) + 7] : []), X_AR
   poser('renard', 14.5, -1.4, .72); poser('renne', xEtape(1) - 8, -1.5, .85); poser('peche', xEtape(1) + 8.5, -2.9, 1.0); poser('peche', xEtape(2) + 7, -3.2, .85); poser('renard', xEtape(2) - 8, -1.4, .7);
   poser('affiche2', xEtape(4) + 9.5, -2.6, 1.05); poser('renne', xEtape(6) - 8, -1.5, .85); poser('renard', xEtape(6) + 8.5, -1.4, .7);
   poser('eglise', xEtape(8) + 9, -4.3, 1.15); poser('lampions', xEtape(7) + 8.5, -1.5, 1.0); poser('lampions', xEtape(7) - 8.5, -1.5, 1.0); poser('noel', xEtape(7) - 11, -2.9, 1.0); poser('neige', xEtape(7) - 6.4, -1.5, .95); poser('lampions', xEtape(9) - 8.5, -1.6, 1.0); poser('noel', xEtape(9) + 8, -3.1, .8);
-  if (secretOuvert) { poser('renne', xEtape(13) + 9, -1.6, .8); poser('chalet', xEtape(14) + 9.5, -3.2, .8); }
-  poser('renard', X_ARRIVEE - 7, -1.4, .7);
+  // Le niveau secret : le camp de base, les cordes de la paroi, les bouquetins
+  poser('tente', xEtape(13) - 7.5, -2.9, 1); poser('feu', xEtape(13) - 5.4, -1.5, .8); poser('tente', xEtape(13) + 9, -3, .85);
+  for (const i of [14, 15, 16]) poser('corde', xEtape(i) + 11, -1.7, .95);
+  poser('bouquetin', xEtape(14) - 8, -1.6, .8); poser('bouquetin', xEtape(16) - 8, -1.6, .9); poser('bouquetin', xEtape(18) + 9, -1.6, .75);
+  // Devant la piste, dans les nuages : ils passent au premier plan
+  for (let x = avant(17) + 2; x < avant(19); x += 7) poser('mernuage', x, 2.7, .55, { fige: 1, y: -1.75 });
+  poser('sommet', X_ARRIVEE + 3, -1.5, 1.15);
+  poser('renard', X_CHALET - 9, -1.4, .7);
 }
 
 // Les grandes roues du marché (un pied fixe et une roue qui tourne) et le petit train
@@ -2089,7 +2125,11 @@ const trains = [avant(8) + 3].map(a => {
   return { m, a, b: avant(10) - 1, x: a };
 });
 // Le chalet du départ, celui de l'arrivée, et le chocolat chaud
-poser('chalet', 1.2, -2.6, .95); poser('chalet', X_ARRIVEE + 3.6, -2.2, 1.18); poser('tasse', X_ARRIVEE + .9, -.95, 1.0, { raide: 70 });
+poser('chalet', 1.2, -2.6, .95); 
+// L'arrivée : une arche, un grand chalet, une tasse, un sapin décoré...
+poser('arche', X_CHALET - 5, -1.9, .95, { s: 14 }); poser('chalet', X_CHALET + 3.4, -3, 1.6, { s: 14 }); poser('tasse', X_CHALET + 1.1, -.95, 1.0, { raide: 70 }); poser('noel', X_CHALET + 7.6, -2.4, .85);
+// ...et, juste à droite, l'entrée de la grotte. Le pilier passe devant la chouette : elle entre vraiment.
+poser('entree', X_GROTTE + 1, -2.3, 1, { fige: 1, y: -.2 }); poser('pilier', X_GROTTE + 3.4, 2, .95, { fige: 1, y: -1.2 });
 
 // Les télécabines (une tous les 17 m) et leur câble rouge
 const cabines = [];
@@ -2117,6 +2157,7 @@ function pancarteDessin(i) {
   ART['pan' + i] = { w, h: 210, t, s: `<g stroke="#D9305F" stroke-width="5" stroke-linejoin="round"><path d="M122 100h26v104h-26z" fill="#F5AE82"/><path d="M8 22q0-14 14-14h206l36 47-36 47H22q-14 0-14-14z" fill="${ok?CHAPITRES[chapitreDe(i)][1]:'#fff'}"/></g>` };
 }
 for (let i = 0; i < NB_ETAPES; i++) {
+  if (estChalet(i)) continue;
   const x = xEtape(i);
   const { a, x: extra } = ETAPES[i], taille = TAILLE[a] || .95;  // le dessin, et le petit objet en plus
   const q = poser(a, x + 1.6, -1.15, taille, { s: 7.5, raide: 62 });
@@ -2131,6 +2172,7 @@ for (let i = 0; i < NB_ETAPES; i++) {
 // l'ancienne texture, et la fait sursauter (v += 3) pour attirer l'œil.
 // « jumeau » : la copie de la pancarte au tour suivant.
 pancarte = i => {
+  if (!drapeaux[i]) return;  // le chalet et la ville n'en ont pas
   pancarteDessin(i);
   const o = decoupe('pan' + i, true);
   const ancien = drapeaux[i].m.material;
@@ -2553,6 +2595,13 @@ function boucler() {
   for (const f of flocons) if (f.x < LONGUEUR_TOUR - 24) f.pris = f.jumeau ? f.jumeau.pris : 0;
   for (const f of flocons) if (f.x > LONGUEUR_TOUR - 24) f.pris = 0;
 
+  nouveauTour();
+}
+
+// « Refaire un tour », depuis le chalet : on repart du début
+refaireTour = () => { aller(-1); nouveauTour(); bloque = false; };
+
+function nouveauTour() {
   // Nouveau tour : les saltos récompensés et les arrêts repartent à zéro,
   // sauf aux étapes bouclées (et à la ville des géants), où on ne s'arrête plus.
   etat.sal = 0;
@@ -2560,7 +2609,7 @@ function boucler() {
   const geantsVus = etat.vu[HALTE_GEANTS];
   etat.vu = { [HALTE_GEANTS]: geantsVus };
   let restantes = 0;
-  for (let i = 0; i < NB_ETAPES; i++) if (etapeBouclee(i)) etat.vu[i] = 1; else { restantes++; delete etat.o['p' + i]; }
+  for (let i = 0; i < NB_ETAPES; i++) if (etapeBouclee(i)) etat.vu[i] = 1; else if (i < NB_PRINCIPALES) { restantes++; delete etat.o['p' + i]; }
   lieuActuel = 0;
   bravo(restantes ? `Tour ${etat.tour} ! Je t’arrête là où il reste à faire.` : `Tour ${etat.tour}, tout est fait : profite !`);
   [392, 494, 587, 784].forEach((f, i) => blip(f, .2, i * .1));
@@ -2668,8 +2717,8 @@ function pas(dt) {
   // 5. Avancer, et buter contre le tas de neige tant qu'il est là
   x += v * dt;
   cogne -= dt;
-  if (!etat.libre) {
-    if (Math.abs(x - xEtape(VERROU) + .9) < 1.2) deneiger();
+  if (!etat.libre || !etat.secret) {  // vers la gauche, on arriverait au sommet : pas avant d'avoir trouvé la grotte
+    if (!etat.libre && Math.abs(x - xEtape(VERROU) + .9) < 1.2) deneiger();
     else if (x < MUR) {
       x = MUR;
       if (v < -1) {  // choc : petit rebond et gerbe de neige
@@ -2680,7 +2729,8 @@ function pas(dt) {
       if (cogne <= 0) { cogne = 5; bravo('Trop de neige par ici ! La piste part à droite.'); }
     }
   }
-  if (x > LONGUEUR_TOUR + 4) { etat.libre = 1; boucler(); } else if (x < 1.6 && etat.libre) reculer();
+  if (x > LONGUEUR_TOUR + 4) { etat.libre = 1; boucler(); } else if (x < 1.6 && etat.libre && etat.secret) reculer();
+  if (partieLancee && !etat.secret && x > X_GROTTE - 1) { decouvrirSecret(); occupe = temps + 3.6; }
 
   // 6. Sauter. Au sol : un saut, plus haut si on arrive vite sur une bosse.
   // En l'air, assez haut : un salto.
@@ -2862,7 +2912,7 @@ function avancer(dt, muet) {
     const X = cx + ((k.x - cx + LONGUEUR_TOUR * 1.5) % LONGUEUR_TOUR + LONGUEUR_TOUR) % LONGUEUR_TOUR - LONGUEUR_TOUR / 2;
     k.m.position.set(X, hauteurCable(X) - k.m.userData.h + .1, -3.5);
     k.m.rotation.z = moinsDeMouvement ? 0 : Math.sin(temps * 1.1 + k.ph) * .03;
-    k.m.visible = Math.abs(X - cx) < 27 && lieu(X) !== 5;  // pas de télécabine dans la grotte
+    k.m.visible = Math.abs(X - cx) < 27 && lieu(X) !== 5 && lieu(X) !== 8;  // pas de télécabine dans la grotte
   }
   for (const r of roues) {
     r.m.visible = Math.abs(r.x - cx) < 30;
@@ -2924,7 +2974,7 @@ function avancer(dt, muet) {
   hib.visible = !dodo.visible;
 
   famille(dt);
-  tas.visible = !etat.libre;
+  tas.visible = !etat.libre || !etat.secret;
 
   // Les confettis tombent en tournoyant ; ceux qui touchent le sol disparaissent (taille 0)
   const o = outil;
@@ -3028,7 +3078,7 @@ $('jeu').addEventListener('webglcontextlost', e => e.preventDefault());
 $('jeu').addEventListener('webglcontextrestored', () => { sauvegarder(); location.reload(); });
 
 // Une porte d'entrée pour les scripts de test (jeu/e5.py, e7.py...)
-window.__jeu = { GL, S, niv: () => [niveau, GL.getPixelRatio(), fige], mesurer, avancer, L: LONGUEUR_TOUR, lieu: x => LIEUX[lieu(x)], X_GEANTS, sol, get x() { return x; }, T: touches, aller, poser: v0 => { x = v0; y = sol(x); cx = x; cy = y; }, v: () => v };
+window.__jeu = { GL, S, niv: () => [niveau, GL.getPixelRatio(), fige], mesurer, avancer, L: LONGUEUR_TOUR, airs: () => LIEUX.every((_, l) => AIRS[PAR_LIEU[l]] && CIEL[l] && LUM[l]), lieu: x => LIEUX[lieu(x)], X_GEANTS, sol, get x() { return x; }, T: touches, aller, poser: v0 => { x = v0; y = sol(x); cx = x; cy = y; }, v: () => v };
 
 // Fabriquer les découpes : d'abord celles à moins de 36 m de la chouette
 // (on attend qu'elles soient prêtes pour lancer le jeu), puis les autres,
@@ -3063,19 +3113,11 @@ addEventListener('storage', e => {
     const X = etat.x;
     etat = Object.assign(partieVierge(), JSON.parse(e.newValue));
     etat.x = X;
-    if (!!etat.secret !== secretOuvert) return location.reload();  // le niveau secret a été ouvert dans l'autre onglet
+    if (etat.secret) ajouterBonnet();
     if (partieLancee) { fermer(); majPiste(); equiper(); for (let i = 0; i < NB_ETAPES; i++) pancarte(i); }
   } catch (_) {}
 });
 addEventListener('pagehide', sauvegarder);
-
-// On vient d'ouvrir le niveau secret : direction la grotte
-try {
-  if (sessionStorage.getItem('entree')) {
-    sessionStorage.removeItem('entree');
-    if (secretOuvert) { $('jouer').onclick(); aller(NB_PRINCIPALES); bravo('Niveau secret ! Tu gagnes le bonnet de nerd.', 3600); }
-  }
-} catch (e) {}
 
 // Pour l'aperçu dans Claude : garder la partie quand le code est rechargé à chaud
 window.claude?.hot?.snapshot?.(() => ({ etat, joue: partieLancee }));
