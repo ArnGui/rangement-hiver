@@ -1,4 +1,4 @@
-import sys,json,re; sys.path.insert(0,'/home/claude/hiver/iso')
+import sys,json,re,pathlib; sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[1]/'iso'))
 from iso import *
 from iso import I as Iso
 S=f'stroke="{L}" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"'
@@ -137,7 +137,7 @@ h='<body style="background:#cdebea;margin:10px">'+''.join(f'<svg width="{v["w"]*
 open('art.html','w').write(h)
 from playwright.sync_api import sync_playwright
 with sync_playwright() as q:
-    b=q.chromium.launch(); g=b.new_page(viewport={'width':1700,'height':1000}); g.goto('file:///home/claude/hiver/jeu/art.html'); g.screenshot(path='art.png',full_page=True); b.close()
+    b=q.chromium.launch(); g=b.new_page(viewport={'width':1700,'height':1000}); g.goto(pathlib.Path('art.html').resolve().as_uri()); g.screenshot(path='art.png',full_page=True); b.close()
 print(len(A))
 import xml.dom.minidom as X
 for k,v in A.items():

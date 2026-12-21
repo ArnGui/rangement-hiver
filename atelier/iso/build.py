@@ -102,7 +102,8 @@ JS='''()=>[...document.querySelectorAll('.page')].map((s,i)=>{const p=s.querySel
 const hd=s.querySelector('.hd').getBoundingClientRect(),r=p.getBoundingClientRect(),t=s.getBoundingClientRect().top;const a=mm(hd.bottom-t),b=mm(r.top-t),sc=s.querySelector('.sc');const gap=b-a;let k=Math.min(i==10?.97:1.08,Math.max(.6,(gap+5)/80));sc.style.transformOrigin='50% 0';sc.style.transform='scale('+k+')';sc.style.top=(a+(gap-80*k)/2-1)+'mm';return (i+1)+':gap'+gap.toFixed(0)+' k'+k.toFixed(2)}).join('  ')'''
 with sync_playwright() as p:
     b=p.chromium.launch(); g=b.new_page(viewport={'width':794,'height':1123})
-    for bg,out in ((M,'/home/claude/Le-grand-rangement-d-hiver.pdf'),('#FFFFFF','/home/claude/Le-grand-rangement-d-hiver_eco-encre.pdf')):
-        h=html(bg); h=re.sub(r'(<path d="M[^"]*q[^"]*t[^"]*t[^"]*" fill="none" stroke=")#fff',r'\1#BFE3F3',h) if bg!=M else h; open('doc.html','w').write(h); g.goto('file:///home/claude/hiver/iso/doc.html'); g.wait_for_timeout(500); r=g.evaluate(JS); print('flocons',g.evaluate(SNOW)); g.pdf(path=out,prefer_css_page_size=True,print_background=True,tagged=True)
+    import pathlib; SORTIE=pathlib.Path(__file__).resolve().parents[2]/'public/guide'  # les PDF servis par le site
+    for bg,out in ((M,str(SORTIE/'Le-grand-rangement-d-hiver.pdf')),('#FFFFFF',str(SORTIE/'Le-grand-rangement-d-hiver_eco-encre.pdf'))):
+        h=html(bg); h=re.sub(r'(<path d="M[^"]*q[^"]*t[^"]*t[^"]*" fill="none" stroke=")#fff',r'\1#BFE3F3',h) if bg!=M else h; open('doc.html','w').write(h); g.goto(pathlib.Path('doc.html').resolve().as_uri()); g.wait_for_timeout(500); r=g.evaluate(JS); print('flocons',g.evaluate(SNOW)); g.pdf(path=out,prefer_css_page_size=True,print_background=True,tagged=True)
     print(r); b.close()
 n=sum(len(v[0])+(sum(len(x[2]) for x in v[1]) if isinstance(v[1],list) else 0) for v in c2.D.values())+sum(len(x[2]) for x in c2.PAP2)+1; print('cases',n); n0=sum(len(e[4])+(sum(len(x[2]) for x in e[5]) if isinstance(e[5],list) else 0) for e in E)+sum(len(x[2]) for x in TRI+PAP)+1; print('cases',n,'dont d abord',sum(len(e[4]) for e in E),'auto',len(AUTO))

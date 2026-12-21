@@ -5,10 +5,7 @@ class H(http.server.SimpleHTTPRequestHandler):
     def log_message(s,*a): pass
 def serve(d,port):
     v=http.server.ThreadingHTTPServer(('127.0.0.1',port),functools.partial(H,directory=d)); threading.Thread(target=v.serve_forever,daemon=True).start()
-os.makedirs('/tmp/vieux',exist_ok=True)
-for f in ('art.js','data.js','fonts.css','three.min.js'): os.system(f'cp site/{f} /tmp/vieux/')
-os.system('cp jeu_v7.js /tmp/vieux/jeu.js; cp index_v7.html /tmp/vieux/index.html')
-serve('site',8221); serve('/tmp/vieux',8222)
+serve('site',8221)
 SIM={'rapide 60 Hz':'()=>16.7','ecran 30 Hz bloque':'()=>33.3','petit portable (sauvé par la résolution)':'n=>[40,34,19,14][n]','très lent (ombres)':'n=>[60,60,50,30][n]'}
 with sync_playwright() as q:
     b=q.chromium.launch(args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist'])

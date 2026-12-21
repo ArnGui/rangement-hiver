@@ -1,4 +1,4 @@
-import sys,re,json; sys.path.insert(0,'/home/claude/hiver/iso')
+import sys,re,json,pathlib; ISO=pathlib.Path(__file__).resolve().parents[1]/'iso'; sys.path.insert(0,str(ISO))
 import c2; from content import E,SRC,ROUT
 ti=["L’essentiel","Comptes et mots de passe","Argent, identité, traces","L’ordinateur","Navigateur et box","Le smartphone","Construire ses dossiers","Trier l’existant","Papiers et photos","Mails, agenda, notes","Sauvegarder","Automatiser","Préparer son NAS","À son compte"]
 def f(t):
@@ -17,7 +17,7 @@ src=[re.sub(r'<span class=.er.>er</span>','er',s).replace("'","’") for s in SR
 src=[re.sub(r"<a href=.([^>]*?).>",lambda m:'<a href="'+m.group(1)+'" target="_blank" rel="noopener">',s) for s in src]
 open('site/data.js','w').write('// Contenu du guide : t titre, p promesse, e effort, n il te faut, d « d’abord », s sections, w à savoir, i infos\nconst ETAPES=[\n'+',\n'.join(json.dumps(x,ensure_ascii=False) for x in out)+'\n];\nconst ROUTINE='+json.dumps([f(x) for x in ROUT],ensure_ascii=False)+';\nconst SOURCES='+json.dumps(src,ensure_ascii=False)+';\n')
 
-B=open('/home/claude/hiver/iso/build.py').read(); PB=PR=PT=PY=''; ns=dict(PB='',PR='',PT='',PY='')
+B=open(ISO/'build.py').read(); PB=PR=PT=PY=''; ns=dict(PB='',PR='',PT='',PY='')
 for v in ('PRIO','G2','G3'):
     m=re.search(r'^'+v+r'=\[.*\]$',B,re.M); exec(m.group(0),ns)
 g=lambda T:[[f(x),f(y)] for x,y,_ in T]
