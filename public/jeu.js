@@ -2145,7 +2145,7 @@ for (const x of [X_CHALET - 5, X_CHALET + 7, X_ARRIVEE - 5, X_ARRIVEE + 9]) {
   }
 
   // Les personnages et décors placés à la main
-  poser('chat', 10.8, -1.2, .78); poser('renne', xEtape(1) - 8, -1.5, .85); poser('peche', xEtape(1) + 8.5, -2.9, 1.0); poser('peche', xEtape(2) + 7, -3.2, .85); poser('renard', xEtape(2) - 8, -1.4, .7);
+  poser('chat', 12.3, -1.1, .92); poser('renne', xEtape(1) - 8, -1.5, .85); poser('peche', xEtape(1) + 8.5, -2.9, 1.0); poser('peche', xEtape(2) + 7, -3.2, .85); poser('renard', xEtape(2) - 8, -1.4, .7);
   poser('affiche2', xEtape(4) + 9.5, -2.6, 1.05); poser('renne', xEtape(6) - 8, -1.5, .85); poser('renard', xEtape(6) + 8.5, -1.4, .7);
   poser('eglise', xEtape(8) + 9, -4.3, 1.15); poser('lampions', xEtape(7) + 8.5, -1.5, 1.0); poser('lampions', xEtape(7) - 8.5, -1.5, 1.0); poser('noel', xEtape(7) - 11, -2.9, 1.0); poser('neige', xEtape(7) - 6.4, -1.5, .95); poser('lampions', xEtape(9) - 8.5, -1.6, 1.0); poser('noel', xEtape(9) + 8, -3.1, .8);
   // Le niveau secret : le camp de base, les cordes de la paroi, les bouquetins
