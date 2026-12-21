@@ -26,7 +26,7 @@ ECHAUFFEMENT = ("Mets un code sur ton téléphone", "Au moins 6 chiffres. Pas ta
 ETAPES = [
 dict(t="Tes mots de passe", p="Un coffre-fort les retient à ta place. Toi, tu n'en retiens qu'un.", u="20 min", a="s1", x=["cle", .8],
  g=[("Installe Bitwarden", "C'est un coffre-fort gratuit, qui retient tous tes mots de passe à ta place.", ("Installer Bitwarden", "Bitwarden", "https://bitwarden.com/download/"), None),
-    ("Crée la clé du coffre", "Bitwarden te demande un mot de passe. Prends cinq mots au hasard, écris-les d'abord sur papier.", None, None),
+    ("Crée la clé du coffre", "Bitwarden demande un mot de passe. Prends cinq mots au hasard, écris-les sur papier.", None, None),
     ("Complète la feuille", "Ajoute le mot de passe de ta boîte mail, en secours. Range-la loin de l'ordi.", None, None),
     ("Range un premier mot de passe", "Connecte-toi à un site, et laisse Bitwarden l'enregistrer.", None, None)],
  k=[(0, "Pourquoi j'en aurais besoin ?", "Parce qu'on met souvent le même mot de passe partout. Un seul site piraté, et on l'essaie sur tous les autres. Avec un coffre-fort, chaque site a le sien, et tu n'as rien à retenir."),
