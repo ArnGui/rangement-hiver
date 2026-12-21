@@ -11,6 +11,7 @@ sociaux affichent quand on partage le lien.
 import re
 import sys
 import shutil
+import hashlib
 import pathlib
 
 DEPOT = pathlib.Path(sys.argv[1])                     # la racine du dépôt rangement-hiver
@@ -34,5 +35,14 @@ assert neuf.count(REPERE) == 1 == en_ligne.count(REPERE)
 bloc = en_ligne[en_ligne.index('<meta name="description"'):en_ligne.index(REPERE)]
 assert 'og:image' in bloc and 'canonical' in bloc  # vérifier qu'on a bien attrapé le bon bloc
 
-(DEPOT / 'public/index.html').write_text(neuf.replace(REPERE, bloc + REPERE))
+neuf = neuf.replace(REPERE, bloc + REPERE)
+
+# 3. Ajouter une empreinte à chaque fichier (jeu.js?v=1a2b3c4d). Sans elle, un
+# navigateur peut garder un vieux data.js avec un jeu.js neuf, et le jeu casse.
+for nom in ('jeu.js', 'art.js', 'data.js', 'three.min.js'):
+    empreinte = hashlib.sha256((SOURCE / nom).read_bytes()).hexdigest()[:8]
+    assert neuf.count(f'<script src="{nom}">') == 1, nom
+    neuf = neuf.replace(f'<script src="{nom}">', f'<script src="{nom}?v={empreinte}">')
+
+(DEPOT / 'public/index.html').write_text(neuf)
 print('public/ est à jour : vérifier, puis git commit et git push origin main')

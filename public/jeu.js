@@ -483,10 +483,10 @@ function ouvrir(i) {
 const lienOfficiel = (k, b) => b ? `<a class="agir" ${k?`data-lien="${k}"`:''} href="${b[1]}" target="_blank" rel="noopener">${b[0]}</a>` : '';
 const pli = (titre, corps) => `<details class="savoir"><summary>${titre}</summary>${corps}</details>`;
 
-// Le geste à montrer : l'échauffement d'abord (sauf si on l'a passé), puis le premier pas encore fait
+// Le geste à montrer : l'échauffement d'abord (sauf si on l'a passé ; il revient une fois, quand l'étape est bouclée), puis le premier pas encore fait
 function gesteCourant(i) {
   const reste = ETAPES[i].d.findIndex((_, j) => !etat.c[i + 'd' + j]);
-  if (!i && !etat.c[ECHAUFFEMENT] && (!etat.o.echp || reste < 0)) return ECHAUFFEMENT;
+  if (!i && !etat.c[ECHAUFFEMENT] && (!etat.o.echp || reste < 0 && etat.o.echp < 2)) return ECHAUFFEMENT;
   return reste < 0 ? null : i + 'd' + reste;
 }
 
@@ -511,7 +511,7 @@ function renduEtape(i, sansAnimation) {
   if (k === ECHAUFFEMENT) geste = `<div class="geste echauf">${dessin('oeuf')}<div><small>Échauffement ${etiquette('tel')}</small><h3>${TEXTE_ECHAUFFEMENT[0]}</h3><p>${TEXTE_ECHAUFFEMENT[1]}</p></div></div>`;
   else if (k) {
     const [phrase, b, plus] = etape.g[j];
-    geste = `<div class="geste"><small>Geste ${j+1} sur ${etape.d.length} ${etiquette(etape.o[j])}</small><h3>${etape.d[j]}</h3><p>${phrase}</p>${b?lienOfficiel(k, [b[0], b[2]]):''}${plus?`<div class="${plus.length>1?'cas':''}">${plus.map(([titre, texte, boutons]) => pli(titre, `<p>${texte}</p>${boutons.map(q => lienOfficiel('', [q[0], q[2]])).join('')}`)).join('')}</div>`:''}</div>`;
+    geste = `<div class="geste"><small>Geste ${j+1} sur ${etape.d.length} ${etiquette(etape.o?.[j])}</small><h3>${etape.d[j]}</h3><p>${phrase}</p>${b?lienOfficiel(k, [b[0], b[2]]):''}${plus?`<div class="${plus.length>1?'cas':''}">${plus.map(([titre, texte, boutons]) => pli(titre, `<p>${texte}</p>${boutons.map(q => lienOfficiel('', [q[0], q[2]])).join('')}`)).join('')}</div>`:''}</div>`;
   } else geste = i === 3 ?
     '<div class="geste"><h3>Tu as fait l’essentiel.</h3><p>Tu peux t’arrêter là, et être fier. Ou continuer, un soir où il neige.</p></div>' :
     '<div class="geste"><h3>C’est bouclé.</h3><p>La chouette est fière. Elle ne le dira pas.</p></div>';
@@ -1225,7 +1225,7 @@ $('carte').addEventListener('click', ev => {
     if (auChalet) bravo('La grotte est juste à droite.', 2600);  // au joueur d'y aller
   }
   if (action === 'plustard') plusTard();
-  if (action === 'passer') { etat.o.echp = 1; sauvegarder(); renduEtape(0, 1); }
+  if (action === 'passer') { etat.o.echp = etapeBouclee(0) ? 2 : 1; sauvegarder(); renduEtape(0, 1); }
   if (action === 'chalet') aller(NB_PRINCIPALES);
   if (action === 'tour') refaireTour();
   if (action === 'infos') infos();
