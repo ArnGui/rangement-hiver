@@ -68,6 +68,7 @@ def parcours(nav, nom, **k):
     assert g.evaluate("getComputedStyle(document.getElementById('vest')).visibility") == 'hidden'
     aller(g, 0)
     photo(g, 'echauffement')
+    assert '2 min' in g.inner_text('#carte header') and '20 min' not in g.inner_text('#carte header')
     g.click('[data-a=passer]')   # l'échauffement se passe, puis revient à la fin
     assert g.inner_text('.geste h3') == 'Installe Bitwarden'
     photo(g, 'geste')
@@ -173,6 +174,8 @@ def haltes(nav):
     g = ouvrir(nav, 'haltes', viewport={'width': 1280, 'height': 720})
     g.click('#jouer')
     ville = g.evaluate('__jeu.X_GEANTS')
+    # Deux découpes voisines ne sont jamais à la même profondeur : elles scintilleraient
+    assert g.evaluate('''()=>{const P=__jeu.places;return P.every((a,i)=>P.every((b,j)=>j<=i||Math.abs(a.z-b.z)>.015||Math.abs(a.x-b.x)>=a.demi+b.demi))}''')
     assert g.evaluate('__jeu.airs()')  # chaque paysage a sa musique et ses couleurs
     # Chaque carte, avec le décor derrière elle
     RACCORD = [('Tes mots de passe', 'La forêt'), ('Ton navigateur', 'Le lac gelé'), ('Tes documents', 'Le lac gelé'), ('Tes trois copies', 'La grotte de glace'), ('Adieu Gmail', 'La ville des géants'), ('La double authentification', 'La forêt'), ('Ton téléphone', 'La forêt'), ('Ton argent', 'Le marché de Noël'), ('Ton ordi', 'Le village bien rangé'), ('Tes fichiers', 'Le village bien rangé'), ('Quitter les géants', 'La ville des géants'), ('Un chocolat', 'Le dernier refuge')]

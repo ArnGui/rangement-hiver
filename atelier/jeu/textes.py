@@ -143,6 +143,7 @@ dict(t="Tes fichiers", p="Quatre dossiers, et un bureau qui respire.", u="20 min
 #   '3d2'    étape 4 du guide, 3e geste « D'abord »
 #   '3s0_1'  étape 4 du guide, 1re section, 2e geste
 #   '3s0'    toute la section, sauf les gestes déjà pris ailleurs
+#   ou bien, simplement, le texte d'un geste propre au jeu
 SECRET = [
 dict(t="La forteresse", p="Pour ceux qui ferment à double tour, puis vérifient.", u="2 h", a="s16", n="Bitwarden, ta feuille, le code au dos de la box",
  d=['0d3', '0d4', '1d0', '1d1', '1d2'],
@@ -172,10 +173,12 @@ dict(t="Ton NAS", p="Ton nuage à toi, dans ton salon.", u="un week-end", a="s13
  d=['12d0', '12d1', '12d2', '12d3'],
  s=[("Les fondations", ['12s0']), ("Une appli à la fois", ['12s1']), ("Le grand saut", ['12s2'])],
  w=12, c=("Tu as le droit de passer. Mais j'ai vu comment tu regardais les disques.", "Aucune appli n'est ouverte sur Internet, tu as vérifié ?")),
-dict(t="À ton compte", p="Une activité en règle, et des clients bien gardés.", u="1 h", a="s14", n="des clients ou un site ; sinon, saute cette zone",
- d=['13d0', '13d1', '13d2'],
- s=[("Paperasse", ['13s0']), ("Site et nom de domaine", ['13s1']), ("Fichiers de travail", ['13s2'])],
- w=13, c=("Pas de clients ? File. Sinon, ils comptent sur toi.", "L'inscription à la plateforme est finie, ou l'onglet est juste ouvert ?")),
+dict(t="La cordée", p="Tu es équipé. Maintenant, fais monter quelqu'un avec toi.", u="1 h", a="s19", n="quelqu'un que tu aimes bien, et un café",
+ d=["Choisir une personne : un parent, une amie, ce pote qui a le même mot de passe partout", "Installer Bitwarden avec elle. C'est elle qui clique, toi tu gardes les mains dans les poches", "Lui montrer Firefox et uBlock Origin sur son site préféré", "Prendre une date pour ses trois copies, et apporter le disque"],
+ s=[("Ta fiche d'urgence, sur papier", ["Le numéro d'opposition de ta carte bancaire", "Le numéro de ton opérateur mobile, pour bloquer la ligne", "L'IMEI de ton téléphone : taper *#06# pour l'afficher", "L'endroit où se trouve ta copie hors de chez toi"]),
+    ("Si un compte est piraté", ["Changer le mot de passe depuis un appareil sain", "Déconnecter toutes les sessions", "Vérifier qu'aucune règle ne transfère tes mails ailleurs", "Demander de l'aide sur 17cyber.gouv.fr, le service public"]),
+    ("Si on te vole ou t'arnaque", ["Carte : faire opposition, puis contester. Tu as 13 mois pour un débit frauduleux", "Téléphone : le verrouiller à distance, bloquer la ligne, porter plainte", "SMS ou appel louche : le signaler au 33700"])],
+ w=None, c=("Tu redescends sans avoir aidé personne. Je le note, tout là-haut.", "C'est bien la personne qui a cliqué, du début à la fin ?")),
 ]
 
 # Les boutons « Le faire maintenant » du niveau secret : référence du geste, nom, site officiel
@@ -205,4 +208,5 @@ ANCIENS = {
  '6d0': ['9d0'], '7d0': ['9d1'], '7d2': ['9d2'], '7d3': ['9d3'],
 }
 # Déjà couverts par les 10 étapes, ou reformulés : volontairement absents du niveau secret
+# (« À son compte », l'étape 14 du guide, est trop particulière pour le jeu : elle reste dans le PDF)
 COUVERTS = {'0d2', '0s2_1', '3d1', '9s0_1', '11d0', '11d2'}

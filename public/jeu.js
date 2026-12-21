@@ -492,7 +492,7 @@ function renduEtape(i, sansAnimation) {
   const savoir = etape.k.filter(q => bouclee || q[0] === j).map(([, question, reponse, b]) => pli(question, `<p>${reponse}</p>${b?lienOfficiel('', [b[0], b[2]]):''}`)).join('');
 
   let geste;
-  if (k === ECHAUFFEMENT) geste = `<div class="geste echauf">${dessin('oeuf')}<div><small>Échauffement, 2 minutes</small><h3>${TEXTE_ECHAUFFEMENT[0]}</h3><p>${TEXTE_ECHAUFFEMENT[1]}</p></div></div>`;
+  if (k === ECHAUFFEMENT) geste = `<div class="geste echauf">${dessin('oeuf')}<div><small>Échauffement</small><h3>${TEXTE_ECHAUFFEMENT[0]}</h3><p>${TEXTE_ECHAUFFEMENT[1]}</p></div></div>`;
   else if (k) {
     const [phrase, b, plus] = etape.g[j];
     geste = `<div class="geste"><small>Geste ${j+1} sur ${etape.d.length}</small><h3>${etape.d[j]}</h3><p>${phrase}</p>${b?lienOfficiel(k, [b[0], b[2]]):''}${plus?`<div class="${plus.length>1?'cas':''}">${plus.map(([titre, texte, boutons]) => pli(titre, `<p>${texte}</p>${boutons.map(q => lienOfficiel('', [q[0], q[2]])).join('')}`)).join('')}</div>`:''}</div>`;
@@ -505,7 +505,7 @@ function renduEtape(i, sansAnimation) {
     i === 3 ? '<button data-a="chalet">M’arrêter là</button><button class="go" data-a="suite">Continuer à skier →</button>' :
     `<button data-a="fermer">Fermer</button><button class="go" data-a="suite">${i<NB_PRINCIPALES-1?'Halte suivante →':'Vers le chalet →'}</button>`;
 
-  $('carte').innerHTML=`<article class="${sansAnimation?'fixe':''}" style="--pc:${couleurPale}" aria-label="${etape.t}"><header><small><span>${nomChapitre} · étape ${i+1} sur ${NB_PRINCIPALES}</span><span class="nb">≈ ${etape.u}</span></small><h2>${etape.t}</h2><p>${etape.p}</p><button class="croix" data-a="fermer" aria-label="Fermer">×</button></header>
+  $('carte').innerHTML=`<article class="${sansAnimation?'fixe':''}" style="--pc:${couleurPale}" aria-label="${etape.t}"><header><small><span>${nomChapitre} · étape ${i+1} sur ${NB_PRINCIPALES}</span><span class="nb">≈ ${k===ECHAUFFEMENT?'2 min':etape.u}</span></small><h2>${etape.t}</h2><p>${etape.p}</p><button class="croix" data-a="fermer" aria-label="Fermer">×</button></header>
   <div class="corps">${faits?`<div class="faits">${faits}</div>`:''}${geste}${savoir?`<div class="savoirs">${bouclee?'<small>En savoir plus</small>':''}${savoir}</div>`:''}</div>
   <div id="hibou" hidden></div><footer>${pied}</footer></article>`;
 }
@@ -1859,6 +1859,7 @@ const plan = (n, e = 1) => {
   const m = new THREE.Mesh(forme, o.m);
   m.castShadow = m.receiveShadow = true;
   m.userData.h = o.h * e;
+  m.userData.n = n;  // le nom du dessin, pour les tests
   return m;
 };
 
@@ -1866,10 +1867,23 @@ const plan = (n, e = 1) => {
 // quand on approche, avec un petit rebond.
 const pieces = [];
 
+// Deux découpes qui se chevauchent exactement à la même profondeur
+// scintillent : la carte graphique ne sait pas laquelle passe devant.
+// Cette fonction décale la profondeur z de quelques centimètres tant
+// qu'une découpe déjà posée occupe la place.
+const places = [];
+function profondeurLibre(n, e, x, z) {
+  const demi = ART[n].w * e / 200 + .4;  // la demi-largeur (100 unités de dessin = 1 m), avec une marge
+  while (places.some(p => Math.abs(p.z - z) < .02 && Math.abs(p.x - x) < p.demi + demi)) z += .03;
+  places.push({ x, z, demi });
+  return z;
+}
+
 // Pose la découpe n à la position x (le long de la piste), z (la profondeur), à l'échelle e.
 // Options : y décalage en hauteur, r rotation, s distance à laquelle elle se lève,
 // fige toujours debout, raide la raideur du ressort.
 function poser(n, x, z, e = 1, o = {}) {
+  z = profondeurLibre(n, e, x, z);
   const m = plan(n, e), tache = cache[n].tache;
   if (tache) tache.xs.push(x);
   const g = new THREE.Group();
@@ -2030,7 +2044,8 @@ for (let x = -14, i = 0; x < LONGUEUR_TOUR - 22; i++) {
   const l = lieu(x);
   const n = l === 2 ? 'smog' : l === 5 || l === 8 ? 'chauve' : l === 9 || l === 10 ? (i % 5 === 2 ? 'soleil' : 'nuage') : l > 5 ? (i % 16 === 5 ? 'lune' : 'etoile') : l === 4 ? (i % 3 ? 'etoile' : 'nuage') : i % 5 === 2 ? 'soleil' : 'nuage';
   const m = plan(n, n === 'etoile' ? alea(.5, .9) : alea(.75, 1.1));
-  m.position.set(x + alea(-1.5, 1.5), sol(x) + (l === 2 ? alea(5.2, 7.6) : l === 5 || l === 8 ? alea(3.6, 5) : alea(4.2, 7.6)), l === 5 || l === 8 ? -3.6 : -4.9 + (i % 3) * .4);
+  const X = x + alea(-1.5, 1.5);
+  m.position.set(X, sol(x) + (l === 2 ? alea(5.2, 7.6) : l === 5 || l === 8 ? alea(3.6, 5) : alea(4.2, 7.6)), profondeurLibre(n, 1.1, X, l === 5 || l === 8 ? -3.6 : -4.9 + (i % 3) * .4));
   S.add(m);
   ciel.push({ m, y: m.position.y, ph: alea(0, 9), x: m.position.x });
   x += l === 5 || l === 8 ? 7 : l === 9 || l === 10 ? 6.5 : l > 5 ? 3.1 : l === 4 ? 4 : l === 2 ? 6.5 : 7.5;  // espacement selon le paysage
@@ -2043,7 +2058,7 @@ for (const x of [X_CHALET - 5, X_CHALET + 7, X_ARRIVEE - 5, X_ARRIVEE + 9]) {
   m.material.opacity = .62;
   m.material.alphaTest = .2;
   m.castShadow = false;
-  m.position.set(x, sol(x) + 5.4, -5.55);
+  m.position.set(x, sol(x) + 5.4, profondeurLibre('aurore', 1.25, x, -5.55));
   S.add(m);
   ciel.push({ m, y: m.position.y, ph: x, x });
 }
@@ -2312,7 +2327,7 @@ equiper();
 // La famille : une à trois luges en bois tirées par la maman, un bébé par
 // étape bouclée (7 par luge). PLACES : la position de chaque bébé dans la
 // luge [en avant, en hauteur, en profondeur] ; 4 devant, 3 derrière, 1 tout en haut.
-const PLACES = [[.62,.5,.03], [.14,.5,.03], [-.34,.5,.03], [-.82,.5,.03], [.38,.86,-.04], [-.1,.86,-.04], [-.58,.86,-.04], [-.1,1.2,-.1]];
+const PLACES = [[.62,.5,.03], [.14,.5,.042], [-.34,.5,.054], [-.82,.5,.066], [.38,.86,-.04], [-.1,.86,-.028], [-.58,.86,-.016], [-.1,1.2,-.1]];
 // Une corde : un rectangle très fin, qu'on étire et qu'on tourne à chaque image
 const corde = () => {
   const g = new THREE.PlaneGeometry(1, .045), m = new THREE.Mesh(g, mat({ color: '#B3224F' }));
@@ -3078,7 +3093,7 @@ $('jeu').addEventListener('webglcontextlost', e => e.preventDefault());
 $('jeu').addEventListener('webglcontextrestored', () => { sauvegarder(); location.reload(); });
 
 // Une porte d'entrée pour les scripts de test (jeu/e5.py, e7.py...)
-window.__jeu = { GL, S, niv: () => [niveau, GL.getPixelRatio(), fige], mesurer, avancer, L: LONGUEUR_TOUR, airs: () => LIEUX.every((_, l) => AIRS[PAR_LIEU[l]] && CIEL[l] && LUM[l]), lieu: x => LIEUX[lieu(x)], X_GEANTS, sol, get x() { return x; }, T: touches, aller, poser: v0 => { x = v0; y = sol(x); cx = x; cy = y; }, v: () => v };
+window.__jeu = { GL, S, niv: () => [niveau, GL.getPixelRatio(), fige], mesurer, avancer, places, L: LONGUEUR_TOUR, airs: () => LIEUX.every((_, l) => AIRS[PAR_LIEU[l]] && CIEL[l] && LUM[l]), lieu: x => LIEUX[lieu(x)], X_GEANTS, sol, get x() { return x; }, T: touches, aller, poser: v0 => { x = v0; y = sol(x); cx = x; cy = y; }, v: () => v };
 
 // Fabriquer les découpes : d'abord celles à moins de 36 m de la chouette
 // (on attend qu'elles soient prêtes pour lancer le jeu), puis les autres,

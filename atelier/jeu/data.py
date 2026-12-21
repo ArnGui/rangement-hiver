@@ -74,14 +74,14 @@ for i in range(1, 15):
             guide[f'{i-1}s{a}_{j}'] = x
 
 pris = {r for z in SECRET for r in z['d'] + [r for _, L in z['s'] for r in L] if r in guide}
-deja = {k for k in ANCIENS} | COUVERTS
+deja = {k for k in ANCIENS} | COUVERTS | {k for k in guide if k.startswith('13')}
 nouveau = {}  # référence dans le guide -> identifiant dans le jeu
 
 
 def etendre(refs):
     """Remplace '3s0' par les gestes de la section qui ne sont pris nulle part ailleurs."""
     for r in refs:
-        if r in guide:
+        if r in guide or not re.fullmatch(r'\d+s\d+', r):  # un geste du guide, ou un texte propre au jeu
             yield r
         else:
             L = [k for k in guide if k.startswith(r + '_') and k not in pris and k not in deja]
@@ -94,17 +94,19 @@ for z, e in enumerate(SECRET, NB + 1):
     D = list(etendre(e['d']))
     S = [[f(titre), list(etendre(L))] for titre, L in e['s']]
     for j, r in enumerate(D):
-        nouveau[r] = f'{z}d{j}'
+        if r in guide:
+            nouveau[r] = f'{z}d{j}'
     for a, (_, L) in enumerate(S):
         for j, r in enumerate(L):
             assert r not in nouveau, r  # un geste ne sert qu'une fois
-            nouveau[r] = f'{z}s{a}_{j}'
+            if r in guide:
+                nouveau[r] = f'{z}s{a}_{j}'
     w = '' if e['w'] is None else c2.W.get(e['w'] + 1, E_GUIDE[e['w']][6])
     info = ''
     if e.get('i') == 'PAP':
         info = '<b>Combien de temps garder ses papiers ?</b><br>' + '<br>'.join(f'{f(a)} : {f(b)}' for a, b in c2.KEEP2)
     jeu.append(dict(t=f(e['t']), p=f(e['p']), u=e['u'], a=e['a'], x=None, n=f(e['n']),
-                    d=[f(guide[r]) for r in D], s=[[t, [f(guide[r]) for r in L]] for t, L in S],
+                    d=[f(guide.get(r, r)) for r in D], s=[[t, [f(guide.get(r, r)) for r in L]] for t, L in S],
                     w=f(w), i=info, c=[f(e['c'][0]), f(e['c'][1])]))
 for r, (nom, url) in LIENS_SECRET.items():
     liens[nouveau[r]] = [f(nom), url]
