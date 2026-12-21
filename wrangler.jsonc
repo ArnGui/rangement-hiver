@@ -1,0 +1,6 @@
+{
+  // Site statique : Cloudflare sert le dossier public tel quel, sans code serveur.
+  "name": "rangement-hiver",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./public" }
+}
