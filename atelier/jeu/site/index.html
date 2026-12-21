@@ -1266,10 +1266,13 @@ kbd {
   min-height: 48px;
   margin: 0;
 }
+/* « Sans rappel » : même forme que les dates, en creux (fond pâle, bord en pointillés) */
 #hibou .dates [data-q="0"] {
-  background: none;
-  border-color: transparent;
-  text-decoration: underline;
+  background: #fdf7c4;
+  border-style: dashed;
+}
+#hibou .dates [data-q="0"]:hover {
+  background: #fff;
 }
 /* La fenêtre « Dans quel agenda ? » défile sur les petits écrans */
 #berceau:not(:has(.nid)) {
