@@ -207,6 +207,53 @@ def haltes(nav):
     g.context.close()
 
 
+def surprises(nav, nom, **k):
+    """Touche chaque surprise du décor, comme un joueur : un vrai clic, au bon endroit."""
+    g = ouvrir(nav, nom, {'c': {'0d0': 1}, 'vu': {}, 'secret': 1, 'libre': 1}, **k)
+    g.wait_for_selector('body[data-complet]', state='attached', timeout=120000)
+    g.click('#jouer')
+    noms = g.evaluate('__jeu.surprises()')
+    assert len(noms) == 20 == g.evaluate("Number(document.getElementById('nE').textContent.split('/')[1])"), len(noms)
+    eg = lambda: len(partie(g).get('eg', {}))
+    manque = set(noms)
+    x = 5
+    while manque and x < 540:
+        g.evaluate('x=>{__jeu.poser(x);for(let i=0;i<60;i++)__jeu.avancer(1/60,i<59);document.getElementById("carte").hidden=true}', x)
+        for n in sorted(manque):
+            for dessin in {'sapin': ['fir1', 'fir3'], 'tour': ['tour1', 'tour2', 'tour3']}.get(n, [n]):
+                p = g.evaluate('n=>__jeu.viser(n)', dessin)
+                if not p or g.evaluate('p=>document.elementFromPoint(...p).id', p) != 'jeu':
+                    continue
+                avant = eg()
+                g.mouse.click(*p)
+                if eg() == avant:
+                    continue
+                manque.discard(n)
+                assert g.is_visible('#oeufs') == (eg() > 2), 'compteur'  # secret jusqu'à la 3e
+                if n in ('chat', 'smog'):
+                    g.wait_for_timeout(80)
+                    g.evaluate('__jeu.avancer(1/30,false)')
+                    g.screenshot(path=f'v_{nom}_{n}.png') if CAPTURES else None
+                break
+        x += 4
+    assert not manque, manque
+    # Une télécabine se décroche au 8e clic, tombe, puis revient
+    g.evaluate('()=>{__jeu.poser(150);for(let i=0;i<30;i++)__jeu.avancer(1/60,true)}')
+    g.evaluate("()=>{const k=__jeu.cabines.find(k=>k.m.visible);window.kab=k;for(let i=0;i<7;i++)__jeu.declencher({m:k.m,k})}")
+    assert not g.evaluate('!!kab.chute')
+    g.evaluate('__jeu.declencher({m:kab.m,k:kab})')
+    g.evaluate('()=>{for(let i=0;i<120;i++)__jeu.avancer(1/60,true)}')
+    assert g.evaluate('kab.chute.sol')
+    g.evaluate('()=>{for(let i=0;i<700;i++)__jeu.avancer(1/60,true)}')
+    assert g.evaluate('!kab.chute&&!kab.clics')
+    r = g.evaluate("()=>{const a=document.querySelector('.score').getBoundingClientRect(),b=document.querySelector('.outils').getBoundingClientRect();return [a.right<=b.left||a.bottom<=b.top,b.right<=innerWidth]}")
+    assert all(r), 'le bandeau du haut déborde'
+    photo(g, 'bandeau')
+    assert not g.erreurs, g.erreurs[:3]
+    print(nom, ': 20 surprises trouvées')
+    g.context.close()
+
+
 def plus_tard(nav):
     g = ouvrir(nav, 'plustard', viewport={'width': 390, 'height': 800})
     g.click('#jouer')
@@ -271,6 +318,8 @@ with sync_playwright() as q:
         nav = q.chromium.launch(args=OPTIONS, channel='chrome')
     conversion(nav)
     haltes(nav)
+    surprises(nav, 'surprises', viewport={'width': 1280, 'height': 720})
+    surprises(nav, 'surprises_tel', viewport={'width': 390, 'height': 800}, has_touch=True, is_mobile=True)
     plus_tard(nav)
     parcours(nav, 'ordi', viewport={'width': 1280, 'height': 720})
     parcours(nav, 'tel', viewport={'width': 390, 'height': 800}, has_touch=True, is_mobile=True)

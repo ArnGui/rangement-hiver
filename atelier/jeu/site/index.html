@@ -365,6 +365,9 @@ kbd {
   height: 22px;
   flex: none;
 }
+#oeufs[hidden] {
+  display: none;
+}
 .outils {
   display: flex;
   gap: 8px;
@@ -1329,6 +1332,7 @@ kbd {
     display: flex;
   }
   .score .pubs,
+  .score:has(#oeufs:not([hidden])) > span:first-child,
   #son span {
     display: none;
   }
@@ -1454,6 +1458,7 @@ kbd {
     <span title="Gestes faits"><svg viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="20" rx="5" fill="#0B5A53"/><path d="M7 12l4 4 7-8" fill="none" stroke="#fff" stroke-width="3"/></svg><i id="nG" style="font-style:normal">0</i></span>
     <span title="Flocons à dépenser"><svg viewBox="0 0 24 24" stroke="#D9305F" stroke-width="2.6" stroke-linecap="round"><path d="M12 2v20M3.3 7l17.4 10M20.7 7L3.3 17"/></svg><i id="nF" style="font-style:normal">0</i></span>
     <span class="pubs" title="Pubs renversées"><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="18" rx="3" fill="#FBEE86" stroke="#D9305F" stroke-width="2"/><path d="M8 8l8 8M16 8l-8 8" stroke="#D9305F" stroke-width="3" stroke-linecap="round"/></svg><i id="nP" style="font-style:normal">0</i></span>
+    <span id="oeufs" title="Surprises trouvées" hidden><svg viewBox="0 0 24 24"><path d="M12 2C7 2 4 10 4 15a8 7.500 0 0016 0C20 10 17 2 12 2z" fill="#BFE3F3" stroke="#D9305F" stroke-width="2"/><path d="M5 13l3.500 2.500L12 13l3.500 2.500L19 13" fill="none" stroke="#D9305F" stroke-width="2" stroke-linejoin="round"/></svg><i id="nE" style="font-style:normal"></i></span>
   </div>
   <div class="outils"><button id="vest"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16a8 8 0 0116 0"/><rect x="2.5" y="16" width="19" height="5" rx="2.5"/><circle cx="12" cy="5" r="2.4" fill="currentColor"/></svg><span>Vestiaire</span></button><button id="son">Son</button><button id="infos">Infos</button></div>
 </div>

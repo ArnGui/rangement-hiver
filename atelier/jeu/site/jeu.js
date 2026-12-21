@@ -133,6 +133,7 @@ let partieLancee = false;  // devient vrai quand on clique sur « Jouer »
 //   o     récompenses déjà données, pour ne pas les donner deux fois
 //   l     équipements gagnés (luge, masque, thermos, cape)
 //   secret  1 si le niveau secret est ouvert
+//   eg    surprises déjà trouvées (voir SURPRISES)
 //   ski   1 si la personne préfère les skis à la luge
 //   a     habits achetés            h     habits portés
 //   noms  prénoms des bébés chouettes
@@ -140,7 +141,7 @@ let partieLancee = false;  // devient vrai quand on clique sur « Jouer »
 // D'autres champs s'ajoutent en cours de partie : rdv (le rendez-vous
 // agenda), lien (le site officiel ouvert), tour, libre, sal, son.
 const partieVierge = () => ({
-  x: 5, c: {}, f: 0, p: 0, vu: {}, j: {}, o: {}, l: {}, secret: 0,
+  x: 5, c: {}, f: 0, p: 0, vu: {}, j: {}, o: {}, l: {}, secret: 0, eg: {},
   ski: 0, d: 0, a: {}, h: {}, noms: {}, la: 0,
 });
 let etat = partieVierge();
@@ -308,6 +309,11 @@ const ICONE_FLOCON = '<svg class="floc" viewBox="0 0 24 24" aria-hidden="true" s
 // Le geste k est-il coché ?
 const estFait = k => !!etat.c[k];
 
+// Combien de sortes de surprises se cachent dans le décor (voir SURPRISES)
+const NB_SURPRISES = 20;
+const nbSurprises = () => Object.keys(etat.eg).length;
+const compteurOuvert = () => nbSurprises() > 2;  // le compteur reste secret jusqu'à la troisième trouvée
+
 // L'équipement est-il gagné ? (luge, masque, thermos, cape : voir r dans data.js)
 const aGagne = nom => !!etat.l[nom];
 
@@ -415,6 +421,8 @@ function majPiste() {
   $('nG').textContent = Object.values(etat.c).filter(Boolean).length;
   $('nF').textContent = soldeFlocons();
   $('nP').textContent = etat.p;
+  $('nE').textContent = nbSurprises() + '/' + NB_SURPRISES;
+  $('oeufs').hidden = !compteurOuvert();
   // Au tout début, on cache le vestiaire et les flocons : ils arrivent avec la première récompense
   document.body.classList.toggle('debut', !etat.f && !bebesNes().length);
 }
@@ -596,6 +604,7 @@ function vestiaire() {
   <div class="corps">${rayon('b')}${rayon('e')}${rayon('s')}${aGagne('luge')?`<h3>Glisse</h3><p><button data-a="glisse">${etat.ski?'Prendre la luge':'Prendre les skis'}</button></p>`:''}
   <h3>Ta famille</h3>${famille.length?`<div class="rayon">${famille.map(i=>`<button class="tuile" data-nom="${i}">${dessin('bebe'+(i<0?2:i%5))}<b>${echapperHtml(prenomDuBebe(i)||'Sans prénom')}</b><span>${i<0?'Échauffement':nomEtape(i)}</span></button>`).join('')}</div>`:'<p>Personne pour l’instant. L’échauffement prend deux minutes, et un œuf attend.</p>'}</div>
   <footer><button class="go" data-a="fermer">Retour à la piste</button></footer></article>`;
+  if (compteurOuvert()) carte.querySelector('.corps').insertAdjacentHTML('beforeend', `<h3>Surprises</h3><p>${nbSurprises()} sur ${NB_SURPRISES} trouvées. ${nbSurprises()<NB_SURPRISES?'Les autres sont cachées dans le décor. Clique partout.':'Toutes ! La chouette est jalouse de tes yeux.'}</p>`);
   carte.querySelector('.corps').scrollTop = defilement;
 }
 
@@ -1352,6 +1361,34 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // La fanfare du salto : un arpège qui monte, des étincelles, et deux notes graves
+// Un son qui glisse d'une fréquence à l'autre : miaou, sifflet, chute...
+function glissando(f0, f1, d, t = 0, v = .12, forme = 'triangle') {
+  if (!sonActif || !audio) return;
+  const onde = audio.createOscillator(), volume = audio.createGain(), debut = audio.currentTime + t;
+  onde.type = forme;
+  onde.frequency.setValueAtTime(f0, debut);
+  onde.frequency.exponentialRampToValueAtTime(f1, debut + d);
+  volume.gain.setValueAtTime(.0001, debut);
+  volume.gain.exponentialRampToValueAtTime(v, debut + Math.min(.04, d / 4));
+  volume.gain.exponentialRampToValueAtTime(.0001, debut + d);
+  onde.connect(volume).connect(sortie);
+  onde.start(debut);
+  onde.stop(debut + d + .02);
+}
+
+// Un bruit sourd qui s'éteint : le tonnerre, une télécabine qui s'écrase
+function fracas(d, f, t = 0, v = .5) {
+  if (!sonActif || !audio) return;
+  const n = Math.floor(audio.sampleRate * d), tampon = audio.createBuffer(1, n, audio.sampleRate), voie = tampon.getChannelData(0);
+  for (let i = 0; i < n; i++) voie[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 2;
+  const source = audio.createBufferSource(), filtre = audio.createBiquadFilter(), volume = audio.createGain();
+  source.buffer = tampon;
+  filtre.type = 'lowpass';
+  filtre.frequency.value = f;
+  volume.gain.value = v;
+  source.connect(filtre).connect(volume).connect(sortie);
+  source.start(audio.currentTime + t);
+}
 function sonSalto() {
   [523, 659, 784, 1047, 1319].forEach((f, i) => blip(f, .2, i * .065));
   [2093, 2637, 3136].forEach((f, i) => blip(f, .32, .36 + i * .07));
@@ -1859,6 +1896,7 @@ const plan = (n, e = 1) => {
   const m = new THREE.Mesh(forme, o.m);
   m.castShadow = m.receiveShadow = true;
   m.userData.h = o.h * e;
+  m.userData.dessin = n;  // le nom du dessin, pour savoir sur quoi on clique
   return m;
 };
 
@@ -2107,7 +2145,7 @@ for (const x of [X_CHALET - 5, X_CHALET + 7, X_ARRIVEE - 5, X_ARRIVEE + 9]) {
   }
 
   // Les personnages et décors placés à la main
-  poser('renard', 14.5, -1.4, .72); poser('renne', xEtape(1) - 8, -1.5, .85); poser('peche', xEtape(1) + 8.5, -2.9, 1.0); poser('peche', xEtape(2) + 7, -3.2, .85); poser('renard', xEtape(2) - 8, -1.4, .7);
+  poser('chat', 10.8, -1.2, .78); poser('renne', xEtape(1) - 8, -1.5, .85); poser('peche', xEtape(1) + 8.5, -2.9, 1.0); poser('peche', xEtape(2) + 7, -3.2, .85); poser('renard', xEtape(2) - 8, -1.4, .7);
   poser('affiche2', xEtape(4) + 9.5, -2.6, 1.05); poser('renne', xEtape(6) - 8, -1.5, .85); poser('renard', xEtape(6) + 8.5, -1.4, .7);
   poser('eglise', xEtape(8) + 9, -4.3, 1.15); poser('lampions', xEtape(7) + 8.5, -1.5, 1.0); poser('lampions', xEtape(7) - 8.5, -1.5, 1.0); poser('noel', xEtape(7) - 11, -2.9, 1.0); poser('neige', xEtape(7) - 6.4, -1.5, .95); poser('lampions', xEtape(9) - 8.5, -1.6, 1.0); poser('noel', xEtape(9) + 8, -3.1, .8);
   // Le niveau secret : le camp de base, les cordes de la paroi, les bouquetins
@@ -2117,7 +2155,7 @@ for (const x of [X_CHALET - 5, X_CHALET + 7, X_ARRIVEE - 5, X_ARRIVEE + 9]) {
   // Devant la piste, dans les nuages : ils passent au premier plan
   for (let x = avant(17) + 2; x < avant(19); x += 7) poser('mernuage', x, 2.7, .55, { fige: 1, y: -1.75 });
   poser('sommet', X_ARRIVEE + 3, -1.5, 1.15);
-  poser('renard', X_CHALET - 9, -1.4, .7);
+  poser('renard', X_CHALET - 9, -1.4, .7); poser('chat', X_CHALET - 2.6, -1.5, .7);  // Casper est rentré au chaud
 }
 
 // Les grandes roues du marché (un pied fixe et une roue qui tourne) et le petit train
@@ -2486,6 +2524,212 @@ function famille(dt) {
   }
 }
 
+// ---- Les surprises : des choses à toucher dans le décor ----
+//
+// Chaque dessin de cette liste réagit quand on le touche. La première fois,
+// il rapporte 3 flocons. Une surprise reçoit :
+//   o  l'objet touché (o.m le maillage, o.q la pièce du décor si c'en est une)
+//   X, H  où il est, et sa hauteur
+// et renvoie ce qu'il faut afficher (ou rien).
+const secouer = o => { if (o.q) o.q.v += 4; };   // la pièce se balance sur sa charnière
+const animations = [];                           // ce qui bouge en ce moment : des fonctions (dt) => encore ?
+const reserve = nom => [0, 1, 2].map(() => { const m = plan(nom, nom === 'eclair' ? .8 : .42); m.visible = false; S.add(m); return m; });
+const souris = reserve('souris'), oiseaux = reserve('oiseau'), eclairs = reserve('eclair');
+const libre = liste => liste.find(m => !m.visible);
+
+// Fait passer un dessin de la réserve : bouge(m, t) le déplace, t en secondes
+function animer(m, duree, bouge) {
+  if (!m) return;
+  let t = 0;
+  m.visible = true;
+  bouge(m, 0);
+  animations.push(dt => {
+    t += dt;
+    reveil = temps + .5;
+    if (t < duree) { bouge(m, t); return true; }
+    m.visible = false;
+  });
+}
+
+// Un petit bond sur place, pour ce qui n'est pas sur charnière (nuages, lune...)
+function gigoter(o) {
+  if (o.bond) return;
+  o.bond = 1;
+  let t = 0;
+  animations.push(dt => {
+    t += dt;
+    reveil = temps + .5;
+    o.m.scale.setScalar(1 + Math.sin(Math.min(1, t / .5) * Math.PI) * .16);
+    if (t < .5) return true;
+    o.m.scale.setScalar(1);
+    o.bond = 0;
+  });
+}
+
+const auChoix = L => L[Math.floor(Math.random() * L.length)];
+let dernierEclair = -9;
+const SURPRISES = {
+  chat: (o, X, H) => {
+    secouer(o);
+    glissando(520, 880, .16, 0, .14); glissando(880, 430, .34, .15, .14);  // miaou
+    jeter(X, H, -1, 10, ['#E5446D', '#F7C3D0'], 3);
+    return 'This is Casper !';
+  },
+  sapin: (o, X, H) => {
+    secouer(o);
+    jeter(X, H * .4 + sol(X) * .6 + 1, o.q.g.position.z + .3, 12, ['#fff', '#EAF6F8'], 2);
+    blip(300, .07);
+    // Un sapin sur quatre est habité, une fois toutes les 6 secondes
+    const cle = Math.abs(Math.round(o.q.x * 10)) % 8, z = o.q.g.position.z + .25;
+    if (cle > 1 || temps < (o.q.pause || 0)) return null;
+    o.q.pause = temps + 6;
+    const sens = X > x ? 1 : -1;  // on s'enfuit à l'opposé de la chouette
+    if (cle) {
+      glissando(1900, 2600, .07); glissando(2400, 3000, .07, .1);
+      animer(libre(souris), 2.2, (m, t) => { const a = X + sens * t * 4.2; m.scale.x = sens; m.position.set(a, sol(a) + Math.abs(Math.sin(t * 22)) * .07, z + .4); });
+      return 'Une souris !';
+    }
+    piou(3);
+    animer(libre(oiseaux), 2.6, (m, t) => { m.scale.set(sens, 1 + Math.sin(t * 26) * .22, 1); m.position.set(X + sens * t * 3.4, H - .8 + t * 1.5 + t * t * .5, z + .4); });
+    return 'Oups, il dormait.';
+  },
+  cabine: o => {
+    const k = o.k;
+    if (k.chute) return null;
+    k.clics = (k.clics || 0) + 1;
+    k.elan = Math.min(.62, (k.elan || 0) + .09);
+    glissando(700 + k.clics * 60, 420, .12, 0, .07);
+    if (k.clics < 8) return k.clics === 5 ? 'Doucement, ça grince…' : null;
+    k.chute = { t: 0, y: 0, v: 0, sol: false };
+    glissando(1500, 170, 1.05, 0, .1, 'sine');
+    return 'Oh oh.';
+  },
+  smog: (o, X, H) => {
+    gigoter(o);
+    if (temps - dernierEclair < 1.2) return null;  // pas d'éclairs en rafale : un flash répété peut gêner
+    dernierEclair = temps;
+    animer(libre(eclairs), .45, (m, t) => { m.position.set(X, H - 3.4, o.m.position.z + .2); m.rotation.z = t > .2 ? .12 : 0; });
+    fracas(1.1, 420, .12, .7);
+    jeter(X, H - 3.2, -3, 12, ['#FBEE86', '#fff'], 4);
+    return auChoix(['Il est de mauvaise humeur.', 'Le cloud est en colère.', 'Orage dans le cloud !']);
+  },
+  nuage: (o, X, H) => {
+    gigoter(o);
+    jeter(X, H - .9, o.m.position.z + .4, 16, ['#fff', '#DDF1F0'], 1.6);
+    [1047, 1319].forEach((f, i) => blip(f, .09, i * .08));
+    return null;
+  },
+  soleil: o => { gigoter(o); [523, 659, 784].forEach((f, i) => blip(f, .14, i * .09)); return 'Même en hiver, mets de la crème.'; },
+  lune: o => { gigoter(o); [784, 659, 523].forEach((f, i) => blip(f, .3, i * .2)); return 'Chut. Casper dort.'; },
+  etoile: (o, X, H) => {
+    const { x: ex, y: ey } = o.m.position, m = o.m;
+    if (o.bond) return null;
+    o.bond = 1;
+    let t = 0;
+    glissando(2600, 900, .7, 0, .06, 'sine');
+    animations.push(dt => {
+      t += dt;
+      reveil = temps + .5;
+      if (t < .8) { m.position.x = ex + t * 7; m.position.y = ey - t * t * 5; m.rotation.z = -t * 9; return true; }
+      if (t < 5) { m.scale.setScalar(.001); return true; }
+      m.position.set(ex, ey, m.position.z); m.rotation.z = 0; m.scale.setScalar(1); o.bond = 0;
+    });
+    return 'Fais un vœu.';
+  },
+  chauve: o => {
+    if (o.bond) return null;
+    o.bond = 1;
+    const m = o.m, { x: ex, y: ey } = m.position;
+    let t = 0;
+    for (let i = 0; i < 4; i++) glissando(3200, 2500, .05, i * .09, .05);
+    animations.push(dt => {
+      t += dt;
+      reveil = temps + .5;
+      const u = Math.min(1, t / 2.4), g = Math.sin(u * Math.PI);
+      m.position.set(ex + Math.sin(t * 7) * 1.8 * g, ey + Math.sin(t * 11) * .9 * g, m.position.z);
+      if (u < 1) return true;
+      m.position.set(ex, ey, m.position.z);
+      o.bond = 0;
+    });
+    return null;
+  },
+  renard: o => { secouer(o); glissando(700, 1150, .1); glissando(700, 1150, .1, .16); return 'Tu m’as pris pour Casper ?'; },
+  renne: o => { secouer(o); [0, .14, .28, .42].forEach(t => { blip(2093, .1, t); blip(2637, .1, t); }); return 'Il connaît le Père Noël. Il ne dira rien.'; },
+  neige: (o, X, H) => { secouer(o); jeter(X, H, -1, 14, ['#fff'], 3); blip(220, .1); return auChoix(['« J’ai froid au nez. »', '« Ferme la porte ! »', '« C’est ma carotte. »']); },
+  baie: (o, X, H) => { o.m.scale.x = 1; for (let i = 0; i < 7; i++) blip(auChoix([880, 1175, 1568, 740]), .05, i * .07); jeter(X, H - 1.5, -4, 8, ['#8BE04A', '#6EC1E4'], 2); return auChoix(['Ping : 12 ms.', 'As-tu essayé d’éteindre et de rallumer ?', '418 : je suis une théière.']); },
+  bouquetin: o => { secouer(o); glissando(330, 260, .3, 0, .12, 'sawtooth'); return 'Bêêê.'; },
+  camera: (o, X, H) => { secouer(o); jeter(X + .5, H - .3, -1, 14, ['#fff'], 2); blip(180, .12); return 'Paf, de la neige sur l’objectif.'; },
+  tasse: (o, X, H) => { secouer(o); glissando(240, 520, .25); jeter(X, H, -.6, 8, ['#fff', '#8A5A44'], 2.5); return 'Slurp.'; },
+  eglise: () => {
+    const h = new Date().getHours() % 12 || 12;  // elle sonne la vraie heure
+    for (let i = 0; i < h; i++) { blip(392, .7, i * .55); blip(784, .4, i * .55); }
+    return `Dong ! Il est ${new Date().getHours()} heures passées.`;
+  },
+  champi: o => { secouer(o); glissando(200, 640, .18); return null; },
+  tour: o => { gigoter(o); glissando(180, 90, .3); return auChoix(['Elle t’a vu cliquer.', 'Ce clic a été enregistré.', 'Elle connaît ta pointure.']); },
+  train: () => { for (const t of [0, .32]) { blip(622, .26, t); blip(784, .26, t); blip(932, .26, t); } return 'Tchou tchou !'; },
+};
+
+// Les trois sortes de sapins et le grand sapin décoré ont la même surprise, les tours aussi
+const sorte = n => /^(fir|noel)/.test(n) ? 'sapin' : /^tour/.test(n) ? 'tour' : n;
+
+// Ce que le doigt ou la souris touche : le dessin le plus proche, en
+// ignorant les parties transparentes de sa découpe.
+const viseur = new THREE.Raycaster(), loupe = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+loupe.canvas.width = loupe.canvas.height = 1;
+const plein = t => {
+  try {
+    const im = t.object.material.map.image, u = t.uv.x * im.width, v = (1 - t.uv.y) * im.height;
+    loupe.clearRect(0, 0, 1, 1);
+    loupe.drawImage(im, u, v, 1, 1, 0, 0, 1, 1);
+    return loupe.getImageData(0, 0, 1, 1).data[3] > 100;
+  } catch (e) { return true; }
+};
+function sousLeDoigt(X, Y) {
+  viseur.setFromCamera({ x: X / innerWidth * 2 - 1, y: 1 - Y / innerHeight * 2 }, cam);
+  const objets = [
+    ...pieces.filter(q => q.a > -.5 && Math.abs(q.x - cx) < 24).map(q => ({ m: q.m, q })),
+    ...ciel.filter(c => c.m.visible).map(c => { c.surprise ??= { m: c.m }; return c.surprise; }),
+    ...cabines.filter(k => k.m.visible).map(k => ({ m: k.m, k })),
+    ...trains.filter(t => t.m.visible).map(t => ({ m: t.m })),
+  ];
+  const touche = viseur.intersectObjects(objets.map(o => o.m), false).find(plein);
+  return touche && objets.find(o => o.m === touche.object);
+}
+
+// Déclenche la surprise d'un objet, et la compte si elle est nouvelle
+function declencher(o) {
+  const nom = sorte(o.m.userData.dessin), boite = new THREE.Box3().setFromObject(o.m);
+  const texte = SURPRISES[nom](o, (boite.min.x + boite.max.x) / 2, boite.max.y);
+  reveil = temps + 1.5;
+  if (texte) { bravo(texte); occupe = temps + 2; }
+  if (etat.eg[nom]) return;
+  etat.eg[nom] = 1;
+  etat.f += 3;
+  sauvegarder(); majPiste();
+  const n = nbSurprises();
+  const annonce = n < 3 ? '+3 flocons' : n === 3 ? `Déjà 3 surprises ! Il y en a ${NB_SURPRISES} en tout…` : n === NB_SURPRISES ? 'Toutes les surprises ! Tu as vraiment cliqué partout.' : `Surprise ${n} sur ${NB_SURPRISES} ! +3 flocons`;
+  setTimeout(() => {
+    bravo(annonce, n === 3 || n === NB_SURPRISES ? 3200 : 1600);
+    if (n === 3 || n === NB_SURPRISES) [523, 659, 784, 1047].forEach((f, k) => blip(f, .16, k * .09));
+  }, texte ? 1900 : 0);
+}
+
+// Un sapin peut être juste sous le pouce qui fait avancer la chouette : il
+// ne réagit donc qu'à une touche brève, et ne bloque jamais le mouvement.
+let sapinVise = null;
+function surprise(X, Y) {
+  const o = sousLeDoigt(X, Y);
+  if (!o || !SURPRISES[sorte(o.m.userData.dessin)]) return false;
+  if (sorte(o.m.userData.dessin) !== 'sapin') { declencher(o); return true; }
+  sapinVise = { o, t: performance.now() };
+  return false;
+}
+addEventListener('pointerup', () => {
+  if (sapinVise && performance.now() - sapinVise.t < 260) declencher(sapinVise.o);
+  sapinVise = null;
+});
+
 // La vraie fonction toucher() : un bébé touché (au doigt ou à la souris)
 // saute et dit son prénom. On cherche le bébé le plus proche du point
 // touché, à l'écran, dans un rayon qui dépend du zoom.
@@ -2499,7 +2743,7 @@ toucher = (X, Y) => {
     const d = Math.hypot((p.x + 1) / 2 * innerWidth - X, (1 - p.y) / 2 * innerHeight - Y);
     if (d < dm) { dm = d; m = b; }
   }
-  if (!m) return false;
+  if (!m) return surprise(X, Y);
   m.hop = 1;
   reveil = temps + 1;
   piou(2);
@@ -2916,16 +3160,41 @@ function avancer(dt, muet) {
     p.m.visible = p.a > -1.55 || p.ko;
     if (change) { p.b = Math.sin(c8 * 1.7 + p.ph * 5) * .011; p.m.rotation.z = p.b; }  // léger tremblé de papier
   }
+  for (let i = animations.length - 1; i >= 0; i--) if (!animations[i](dt)) animations.splice(i, 1);
   for (const m of ciel) {
     m.m.visible = Math.abs(m.x - cx) < 28;
-    if (change) m.m.position.y = m.y + Math.sin(c8 * .13 + m.ph) * .12;
+    if (change && !(m.surprise && m.surprise.bond)) m.m.position.y = m.y + Math.sin(c8 * .13 + m.ph) * .12;
   }
   // Les télécabines avancent sur leur câble, et tournent en boucle autour de la caméra
   for (const k of cabines) {
     if (!moinsDeMouvement) k.x = (k.x + dt * .7) % LONGUEUR_TOUR;
     const X = cx + ((k.x - cx + LONGUEUR_TOUR * 1.5) % LONGUEUR_TOUR + LONGUEUR_TOUR) % LONGUEUR_TOUR - LONGUEUR_TOUR / 2;
-    k.m.position.set(X, hauteurCable(X) - k.m.userData.h + .1, -3.5);
-    k.m.rotation.z = moinsDeMouvement ? 0 : Math.sin(temps * 1.1 + k.ph) * .03;
+    k.elan = Math.max(0, (k.elan || 0) - dt * .06);  // l'élan donné par les clics s'éteint
+    const h = k.m.userData.h, a = moinsDeMouvement ? k.elan * .3 : Math.sin(temps * 1.1 + k.ph) * .03 + Math.sin(temps * 5) * k.elan;
+    let baisse = 0, penche = a;
+    if (k.chute) {
+      // Décrochée : elle tombe, s'écrase dans la neige, puis revient toute neuve au bout de 12 secondes
+      const c = k.chute, fond = hauteurCable(X) - h + .1 - sol(X) + .25;
+      c.t += dt;
+      reveil = temps + .5;
+      if (!c.sol) {
+        c.v += 14 * dt;
+        c.y += c.v * dt;
+        if (c.y >= fond) {
+          c.y = fond; c.sol = true;
+          fracas(.7, 900, 0, .8); blip(98, .3); blip(73, .4, .06);
+          jeter(X, sol(X) + .4, -3.2, 34, ['#fff', '#EAF6F8', '#BFE3F3'], 6);
+          bravo('Il n’y avait personne dedans. Promis.', 2600);
+          occupe = temps + 2.6;
+        }
+      }
+      baisse = c.y;
+      penche = c.sol ? .3 : a + c.y * .06;
+      if (c.sol && !moinsDeMouvement) k.x -= dt * .7;  // au sol, elle n'avance plus
+      if (c.t > 12) { k.chute = null; k.clics = k.elan = 0; }
+    }
+    k.m.position.set(X + Math.sin(penche) * h, hauteurCable(X) - h + .1 + (1 - Math.cos(penche)) * h - baisse, -3.5);  // elle pend du câble : on tourne autour du haut
+    k.m.rotation.z = penche;
     k.m.visible = Math.abs(X - cx) < 27 && lieu(X) !== 5 && lieu(X) !== 8;  // pas de télécabine dans la grotte
   }
   for (const r of roues) {
@@ -3091,8 +3360,20 @@ function avancer(dt, muet) {
 $('jeu').addEventListener('webglcontextlost', e => e.preventDefault());
 $('jeu').addEventListener('webglcontextrestored', () => { sauvegarder(); location.reload(); });
 
+// Pour les tests : un point de l'écran où l'on touche vraiment le dessin n, ou null
+function viser(n) {
+  const b = new THREE.Box3(), p = new THREE.Vector3(), L = [];
+  S.traverse(m => { if (m.userData.dessin === n && m.visible && Math.abs(b.setFromObject(m).getCenter(p).x - cx) < 9) L.push([m, b.clone()]); });
+  for (const [m, { min, max }] of L) for (const u of [.5, .2, .8, .35, .65, .1, .9]) for (const v of [.5, .75, .3]) {
+    p.set(lerp(min.x, max.x, u), lerp(min.y, max.y, v), max.z).project(cam);
+    const X = (p.x + 1) / 2 * innerWidth, Y = (1 - p.y) / 2 * innerHeight;
+    if (X > 5 && X < innerWidth - 5 && Y > 70 && Y < innerHeight - 90 && sousLeDoigt(X, Y)?.m === m) return [X, Y];
+  }
+  return null;
+}
+
 // Une porte d'entrée pour les scripts de test (jeu/e5.py, e7.py...)
-window.__jeu = { GL, S, niv: () => [niveau, GL.getPixelRatio(), fige], mesurer, avancer, places, batons: [bA, bB], L: LONGUEUR_TOUR, airs: () => LIEUX.every((_, l) => AIRS[PAR_LIEU[l]] && CIEL[l] && LUM[l]), lieu: x => LIEUX[lieu(x)], X_GEANTS, sol, get x() { return x; }, T: touches, aller, poser: v0 => { x = v0; y = sol(x); cx = x; cy = y; }, v: () => v };
+window.__jeu = { GL, S, niv: () => [niveau, GL.getPixelRatio(), fige], mesurer, avancer, places, cabines, surprises: () => Object.keys(SURPRISES), sousLeDoigt, declencher, viser, batons: [bA, bB], L: LONGUEUR_TOUR, airs: () => LIEUX.every((_, l) => AIRS[PAR_LIEU[l]] && CIEL[l] && LUM[l]), lieu: x => LIEUX[lieu(x)], X_GEANTS, sol, get x() { return x; }, T: touches, aller, poser: v0 => { x = v0; y = sol(x); cx = x; cy = y; }, v: () => v };
 
 // Fabriquer les découpes : d'abord celles à moins de 36 m de la chouette
 // (on attend qu'elles soient prêtes pour lancer le jeu), puis les autres,
