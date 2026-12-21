@@ -1148,7 +1148,7 @@ function proposer(k, suite) {
   questionEnCours = { siNon: () => {} };
   bulle.hidden = false;
   bulle.nextElementSibling.hidden = true;
-  bulle.innerHTML=`${teteChouette()}<div role="alertdialog" aria-label="Prendre rendez-vous"><p>Un « plus tard » sans date, c’est un « jamais ». ${texteCourt(k)}, quand ?</p>${choix.map(t=>`<button data-q="${t}">${majuscule(quand(t))}</button>`).join(' ')} <button data-q="0">Sans rappel</button></div>`;
+  bulle.innerHTML=`${teteChouette()}<div role="alertdialog" class="dates" aria-label="Prendre rendez-vous"><p>Un « plus tard » sans date, c’est un « jamais ». ${texteCourt(k)}, quand ?</p>${choix.map(t=>`<button data-q="${t}">${majuscule(quand(t))}</button>`).join(' ')} <button data-q="0">Sans rappel</button></div>`;
   bulle.onclick = e => {
     const bouton = e.target.closest('[data-q]');
     if (!bouton) return;

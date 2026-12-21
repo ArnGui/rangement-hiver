@@ -1225,13 +1225,33 @@ kbd {
   margin: 0 4px 6px 0;
   padding: 0 13px;
 }
-/* La bulle des rappels peut être plus haute que la place : elle défile */
-#hibou {
-  flex: 0 1 auto;
+/* Le choix d'une date prend la place du geste : plus rien à faire défiler */
+#carte article:has(#hibou:not([hidden]) .dates) .corps {
+  display: none;
+}
+#carte article:has(#hibou:not([hidden]) .dates) header p {
+  display: none;
+}
+#hibou:has(.dates) {
+  margin-top: 14px;
+  align-items: flex-start;
   min-height: 0;
-  max-height: 62%;
   overflow-y: auto;
-  overscroll-behavior: contain;
+}
+#hibou .dates {
+  flex: 1;
+  display: grid;
+  gap: 8px;
+}
+#hibou .dates button {
+  width: 100%;
+  min-height: 48px;
+  margin: 0;
+}
+#hibou .dates [data-q="0"] {
+  background: none;
+  border-color: transparent;
+  text-decoration: underline;
 }
 /* La fenêtre « Dans quel agenda ? » défile sur les petits écrans */
 #berceau:not(:has(.nid)) {
@@ -1444,6 +1464,24 @@ kbd {
   }
   #haut {
     flex-wrap: wrap;
+  }
+}
+@media (max-height: 680px) {
+  #hibou:has(.dates) > svg {
+    display: none;
+  }
+  #hibou:has(.dates) {
+    margin: 6px 8px;
+    padding: 7px 10px;
+  }
+  #hibou .dates {
+    gap: 4px;
+  }
+  #hibou .dates p {
+    margin: 0;
+  }
+  #hibou .dates button {
+    min-height: 44px;
   }
 }
 /* Écran très bas (téléphone couché, clavier ouvert) : la fenêtre du prénom
