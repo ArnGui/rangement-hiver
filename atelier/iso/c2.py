@@ -11,8 +11,8 @@ from content import *
 # Étape : (gestes « D'abord », sections)
 # étape : (d'abord, sections)
 D={
-1:(["Installer *Bitwarden*, qui retient tes mots de passe","Le protéger par 5 ou 6 mots tirés au hasard, jamais utilisés ailleurs","Donner à chaque boîte mail un mot de passe neuf, différent des autres","Installer *Ente Auth*, pour les codes à six chiffres, et y créer un compte","Activer la double authentification sur Bitwarden et chaque boîte mail"],
-[("A","Le kit papier",["Écrire la phrase de Bitwarden, le mot de passe et la clé de récupération d'Ente Auth : sans eux, plus moyen d'entrer","Imprimer les codes de secours de ces comptes","Ranger le tout loin de l'ordi"]),
+1:(["Installer *Bitwarden*, qui retient tes mots de passe","Le protéger par 5 ou 6 mots tirés au hasard, écrits sur papier","Donner à chaque boîte mail un mot de passe neuf, écrit aussi sur ce papier","Installer *Ente Auth*, pour les codes à six chiffres. Noter son mot de passe et sa clé de récupération","Activer la double authentification sur Bitwarden et chaque boîte mail, et noter les codes de secours"],
+[("A","Le kit papier",["Relire la feuille : phrase de Bitwarden, mails, Ente Auth. Sans eux, plus moyen d'entrer","Y joindre les codes de secours de tous ces comptes","Ranger le tout loin de l'ordi"]),
 ("B","Les appareils",["Installer les mises à jour, puis les rendre automatiques","Mettre un code d'au moins 6 chiffres sur le téléphone","Activer « Localiser », et tester depuis un autre appareil","Double authentification aussi pour Google, Apple et Microsoft, tant que tu y as un compte"]),
 ("C","Le filet",["Copier l'important sur un disque, puis le débrancher","Ouvrir trois fichiers de cette copie, pour vérifier"])]),
 2:(["Importer dans Bitwarden les mots de passe du navigateur","Tout vérifier, puis les effacer du navigateur","Supprimer le fichier d'export (.csv) et vider la corbeille","Remplacer les mots de passe réutilisés, l'argent d'abord"],

@@ -2,21 +2,23 @@
 
 ![Une chouette à skis tire sa luge dans une forêt de sapins en papier découpé](public/apercu.jpg)
 
-**Reprendre le contrôle de sa vie numérique, en 13 étapes. Avec une chouette à skis.**
+**Reprendre le contrôle de sa vie numérique, un geste à la fois. Avec une chouette à skis.**
 
 Tu sais qu'il faudrait un gestionnaire de mots de passe, des sauvegardes, moins de Google. Tu ne l'as pas encore fait, comme à peu près tout le monde. Ce projet sert à ça : passer à l'acte, une étape à la fois, sans jargon et sans rien installer de louche.
 
 👉 **[Jouer sur rangement.arnaudguillard.com](https://rangement.arnaudguillard.com)**
 
-📄 Ou imprimer le guide : [version couleur](https://rangement.arnaudguillard.com/guide/Le-grand-rangement-d-hiver.pdf) · [version éco-encre](https://rangement.arnaudguillard.com/guide/Le-grand-rangement-d-hiver_eco-encre.pdf) (PDF, 20 pages A4)
+📄 Ou imprimer le guide complet, en 13 étapes : [version couleur](https://rangement.arnaudguillard.com/guide/Le-grand-rangement-d-hiver.pdf) · [version éco-encre](https://rangement.arnaudguillard.com/guide/Le-grand-rangement-d-hiver_eco-encre.pdf) (PDF, 20 pages A4)
 
 ## Comment ça marche
 
-Tu skies de gauche à droite dans un monde en papier découpé. À chaque arrêt, une étape et quelques gestes à cocher. Un bouton « Le faire maintenant » t'emmène sur le site officiel de l'outil. Chaque étape bouclée fait monter un bébé chouette dans la luge.
+Tu skies de gauche à droite dans un monde en papier découpé. À chaque arrêt, une étape, et un seul geste à la fois. Un gros bouton t'emmène sur le site officiel de l'outil. Les explications sont là si tu les veux, toujours repliées. Chaque étape bouclée fait monter un bébé chouette dans la luge.
 
-À l'arrivée, tu choisis un seul geste et un créneau : le jeu te prépare un rappel pour ton agenda. Le but n'est pas de jouer longtemps. Si tu ressors avec Bitwarden et uBlock Origin installés, c'est gagné.
+**Les indispensables** : mots de passe (Bitwarden) · navigateur (Firefox et uBlock Origin) · documents (LibreOffice) · trois copies de tes fichiers. Tu peux t'arrêter là, c'est déjà gagné.
 
-**Les 13 étapes** : l'essentiel · comptes et mots de passe · argent, identité, traces · l'ordinateur · navigateur et box · le smartphone · construire ses dossiers · trier l'existant · papiers et photos · mails, agenda, notes · sauvegarder · automatiser · préparer son NAS. En bonus : à son compte.
+**Quand tu veux** : double authentification · adieu Gmail · téléphone · ordi · argent · fichiers.
+
+Au chalet, tu choisis un geste et un créneau, et le jeu te prépare un rappel pour ton agenda. Et si tu te sens un peu nerd, cherche l'entrée de la grotte.
 
 ## Promis
 
@@ -41,7 +43,7 @@ Puis ouvrir http://localhost:8000.
 |---|---|
 | `public/jeu.js` | Règles, décor 3D, sons, interface |
 | `public/index.html` | Accueil, styles, écran de chargement |
-| `public/data.js` | Textes des étapes, répliques de la chouette, sources |
+| `public/data.js` | Textes des étapes et du niveau secret, liens, sources |
 | `public/art.js` | Dessins (SVG) |
 | `public/guide/` | Le guide en PDF |
 

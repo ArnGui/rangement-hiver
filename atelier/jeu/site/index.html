@@ -412,10 +412,8 @@ kbd {
     800 13px/1 M,
     monospace;
 }
-#piste .cubes button:nth-child(4),
-#piste .cubes button:nth-child(7),
-#piste .cubes button:nth-child(11),
-#piste .cubes button:nth-child(14) {
+#piste .cubes button:nth-child(5),
+#piste .cubes button:nth-child(11) {
   margin-left: 9px;
 }
 #piste .cubes svg {
@@ -973,6 +971,180 @@ kbd {
   padding: 12px 20px 16px;
   flex-wrap: wrap;
 }
+/* ---------- Les 10 étapes : un geste à la fois ----------
+   Les gestes faits en pastilles, puis le geste du moment, son gros bouton
+   (.agir), et les « en savoir plus » repliés (.savoir). */
+#carte header {
+  position: relative;
+}
+#carte .croix {
+  position: absolute;
+  right: 10px;
+  bottom: 8px;
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 28px;
+  line-height: 1;
+}
+#carte .croix ~ *,
+#carte header p:has(+ .croix) {
+  padding-right: 40px;
+}
+.faits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 2px 0 12px;
+}
+.faits button {
+  min-height: 34px;
+  padding: 3px 11px;
+  border: 0;
+  border-radius: 17px;
+  background: #dff1ee;
+  color: var(--v);
+  font-size: 14px;
+  font-weight: 600;
+}
+.faits button::before {
+  content: "✓ ";
+}
+.geste {
+  margin: 4px 0 14px;
+}
+.geste small,
+.savoirs > small {
+  font-size: 14px;
+  font-weight: 700;
+}
+.corps .geste h3 {
+  font-size: 23px;
+  line-height: 1.15;
+  margin: 4px 0 6px;
+  color: var(--k);
+}
+.geste p {
+  font-size: 18px;
+  line-height: 1.35;
+  margin: 0 0 12px;
+}
+.geste.echauf {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+}
+.geste.echauf svg {
+  width: 74px;
+  height: 84px;
+  flex: none;
+}
+.corps a.agir {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 52px;
+  padding: 8px 18px;
+  margin: 0 0 10px;
+  border-radius: 13px;
+  background: var(--v);
+  color: #fff;
+  font-size: 18px;
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+}
+.savoir .agir {
+  min-height: 44px !important;
+  font-size: 16px !important;
+}
+.corps .savoir summary {
+  padding: 10px 0;
+  font-size: 16px;
+}
+.savoir p {
+  margin: 0 0 10px;
+}
+/* La ville et le chalet : ce qui est fait, ce qui reste */
+.bilan {
+  display: grid;
+  gap: 7px;
+  margin: 2px 0 14px;
+}
+.bilan button {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 0 10px;
+  min-height: 48px;
+  padding: 6px 13px;
+  text-align: left;
+  border-color: #cfc3ca;
+  color: var(--k);
+}
+.bilan button.ok {
+  background: #dff1ee;
+  border-color: var(--v);
+}
+.bilan span {
+  grid-column: 1;
+  font-size: 14px;
+  font-weight: 400;
+}
+.bilan b {
+  grid-column: 1;
+}
+.bilan b:first-child {
+  grid-row: 1 / span 2;
+}
+.bilan i {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  font-style: normal;
+  font-size: 14px;
+}
+.grotte {
+  background: #33162b;
+  color: #fff;
+  border-radius: 14px;
+  padding: 14px 16px 16px;
+  margin: 14px 0 10px;
+}
+.corps .grotte h3 {
+  color: #7ff09a;
+  margin: 0 0 4px;
+}
+.grotte p {
+  margin: 0 0 10px;
+}
+/* Tout au début : ni vestiaire ni flocons, ils arrivent avec la première récompense */
+.debut #vest,
+.debut .score {
+  visibility: hidden;
+}
+/* Le thermos : une gorgée pour accélérer */
+#bT {
+  position: fixed;
+  left: 14px;
+  top: 68px;
+  min-height: 48px;
+  padding: 0 14px 0 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#bT[hidden] {
+  display: none;
+}
+#bT:disabled {
+  opacity: 0.45;
+}
+#bT svg {
+  width: 24px;
+  height: 30px;
+}
 #hibou {
   display: flex;
   gap: 14px;
@@ -1272,13 +1444,12 @@ kbd {
 <!-- L'accueil. Au retour, jeu.js le remplace par l'écran « Te revoilà ! » -->
 <section id="accueil"><div>
   <h1>Le grand rangement d’hiver</h1>
-  <p class="sous">Reprendre le contrôle de sa vie numérique, en 13 étapes.</p>
-  <p>Une bonne hygiène numérique, ça évite de se prendre la tête le jour où on perd son téléphone, où un disque lâche, où l’ordi est volé. C’est un peu chiant à mettre en place, mais c’est important.</p>
-  <div class="chiffre"><b>504 810</b><span>demandes d’aide reçues en 2025 par Cybermalveillance.gouv.fr. Dans 93 % des cas, des particuliers.</span></div>
+  <p class="sous">Reprends le contrôle de ta vie numérique. Une chouette à skis t’accompagne.</p>
+  <p>Dix étapes, un geste à la fois. Les quatre premières suffisent déjà à changer beaucoup de choses.</p>
   <h2>Et fuck les géants du Net</h2>
-  <p>Google, Apple, Meta, Amazon et Microsoft gardent nos mails, nos photos et nos trajets. On leur reprend tout, un service à la fois, avec des outils gratuits et open source. À chaque étape bouclée, un bébé chouette monte dans la luge. Il y a déjà un œuf.</p>
+  <p>Google, Apple, Meta, Amazon et Microsoft gardent nos mails, nos photos et nos trajets. On leur reprend tout, un service à la fois.</p>
   <div class="bas"><button class="go" id="jouer">Chausser les skis</button><div class="touches"><span><kbd>←</kbd> <kbd>→</kbd> skier</span><span><kbd>Espace</kbd> sauter</span></div></div>
-  <div class="pdf"><b>Le guide à imprimer</b> <span>PDF, 20 pages A4</span><div><a href="https://rangement.arnaudguillard.com/guide/Le-grand-rangement-d-hiver.pdf" download target="_blank" rel="noopener">Version couleur</a><a href="https://rangement.arnaudguillard.com/guide/Le-grand-rangement-d-hiver_eco-encre.pdf" download target="_blank" rel="noopener">Version éco-encre</a></div></div>
+  <div class="pdf"><b>Le guide complet à imprimer</b> <span>PDF, 20 pages A4</span><div><a href="https://rangement.arnaudguillard.com/guide/Le-grand-rangement-d-hiver.pdf" download target="_blank" rel="noopener">Version couleur</a><a href="https://rangement.arnaudguillard.com/guide/Le-grand-rangement-d-hiver_eco-encre.pdf" download target="_blank" rel="noopener">Version éco-encre</a></div></div>
   <small>Édition 2026-2027, actualisée ensuite. Projet open source, <a href="https://github.com/ArnGui/rangement-hiver" target="_blank" rel="noopener">le code est sur GitHub</a>. Tes coches restent dans ton navigateur, et la chouette voit quand tu triches.</small>
 </div></section>
 
@@ -1287,6 +1458,7 @@ kbd {
 <nav id="piste" aria-label="Étapes de la piste" hidden></nav>
 <div id="carte" hidden></div>
 <div id="pad"><div><button id="bG" aria-label="Reculer"><svg viewBox="0 0 24 24" fill="none" stroke="#33162B" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4l-8 8 8 8"/></svg></button><button id="bD" aria-label="Avancer"><svg viewBox="0 0 24 24" fill="none" stroke="#33162B" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4l8 8-8 8"/></svg></button></div><button id="bS" aria-label="Sauter"><svg viewBox="0 0 24 24" fill="none" stroke="#33162B" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15l8-8 8 8"/></svg></button></div>
+<button id="bT" hidden aria-label="Boire une gorgée de chocolat, pour accélérer"><svg viewBox="0 0 24 30" aria-hidden="true" stroke="#D9305F" stroke-width="2" stroke-linejoin="round"><path d="M7 2h10v6H7z" fill="#F5AE82"/><rect x="4" y="8" width="16" height="20" rx="4" fill="#2AA198"/><path d="M4 15h16v6H4z" fill="#fff"/></svg><span>Gorgée</span></button>
 <div id="bravo" role="status" hidden></div>
 <dialog id="berceau" aria-label="Choisir un prénom"></dialog>
 

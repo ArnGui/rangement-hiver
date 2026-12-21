@@ -3,8 +3,8 @@
 Usage, depuis le dossier jeu/ :
     python3 data.py
 
-Les textes viennent du guide PDF (dossier iso/), pour que le jeu et le
-guide disent toujours la même chose. Ce script les adapte au web : gras,
+Les 10 étapes viennent de textes.py, le niveau secret reprend les gestes du
+guide PDF (dossier iso/). Ce script les adapte au web : gras,
 espaces insécables, apostrophes typographiques, liens qui s'ouvrent dans
 un nouvel onglet. Ne pas modifier site/data.js à la main : il serait écrasé.
 """
@@ -17,10 +17,9 @@ import pathlib
 ISO = pathlib.Path(__file__).resolve().parents[1] / 'iso'
 sys.path.insert(0, str(ISO))
 import c2
-from content import E, SRC, ROUT
+from content import E as E_GUIDE, SRC, ROUT
 
-# Les titres des étapes, tels qu'affichés dans le jeu (plus courts que dans le guide)
-ti = ["L’essentiel", "Comptes et mots de passe", "Argent, identité, traces", "L’ordinateur", "Navigateur et box", "Le smartphone", "Construire ses dossiers", "Trier l’existant", "Papiers et photos", "Mails, agenda, notes", "Sauvegarder", "Automatiser", "Préparer son NAS", "À son compte"]
+from textes import ETAPES, SECRET, LIENS_SECRET, ANCIENS, COUVERTS, ECHAUFFEMENT
 
 
 def f(t):
@@ -38,35 +37,118 @@ def f(t):
     return re.sub(r'(\d) (Go|ans|jours|mois|%)', '\\1\u00a0\\2', t)
 
 
-# Les 14 étapes. Pour chacune, on combine le contenu du guide (E) et ses
-# corrections pour le jeu (c2) : gestes « D'abord », sections « Pour aller
-# plus loin », matériel nécessaire, encadré « À savoir ».
-out = []
+# ---------- Les 10 étapes pour débutants ----------
+def bouton(b):
+    """(texte, nom du site, adresse) avec la typographie du web, ou None."""
+    return [f(b[0]), f(b[1]), b[2]] if b else None
+
+
+jeu = []
+for e in ETAPES:
+    assert all(len(phrase.split()) <= 15 for _, phrase, _, _ in e['g']), e['t']  # la règle des 15 mots
+    jeu.append(dict(
+        t=f(e['t']), p=f(e['p']), u=e['u'], a=e['a'], x=e['x'],
+        d=[f(titre) for titre, _, _, _ in e['g']],
+        g=[[f(phrase), bouton(b), [f(plus[0]), f(plus[1]), bouton(plus[2])] if plus else None] for _, phrase, b, plus in e['g']],
+        k=[[q[0], f(q[1]), f(q[2]), bouton(q[3]) if len(q) > 3 else None] for q in e['k']],
+        r=[e['r'][0], f(e['r'][1])] if e['r'] else None,
+        c=[f(e['c'][0]), f(e['c'][1])]))
+NB = len(jeu)
+
+# ---------- Le niveau secret ----------
+# Tous les gestes du guide, rangés par référence : '3d2', '3s0_1'...
+guide = {}
 for i in range(1, 15):
-    t, pr, ef, need, _, _, why = E[i - 1]
     d, S = c2.D[i]
-    why = c2.W.get(i, why)
-    need = c2.NEED.get(i, need)
-    info = ''
     # Deux étapes ont un contenu spécial dans le guide (un schéma, un tableau) : on les remplace par du texte
     if S == 'PROJ':
-        S = [("", "Un projet, toujours le même squelette", ["Créer un projet modèle dans 60_RESSOURCES, avec quatre sous-dossiers : 01_INFOS, 02_PAPIERS, 03_EN-COURS, 04_FINI", "Le copier dans 30_PROJETS à chaque projet : déménagement, voyage, mariage"]), ("", "Nommer pour retrouver", ["Mettre la date d'abord : 2027-01-15_EDF_facture.pdf", "Numéroter les versions : v01, v02, v03, et plus jamais « final2 »"])]
+        S = [("", "", ["Créer un projet modèle dans 60_RESSOURCES, avec quatre sous-dossiers : 01_INFOS, 02_PAPIERS, 03_EN-COURS, 04_FINI", "Le copier dans 30_PROJETS à chaque projet : déménagement, voyage, mariage"]), ("", "", ["Mettre la date d'abord : 2027-01-15_EDF_facture.pdf", "Numéroter les versions : v01, v02, v03, et plus jamais « final2 »"])]
         d = [x.replace(', comme sur le dessin', ' : 00_A-TRIER, 10_PERSO, 20_TRAVAIL, 30_PROJETS, 40_PHOTOS, 50_LOISIRS, 60_RESSOURCES, 90_ARCHIVES') for x in d]
     if S == 'PAP':
         S = c2.PAP2
+    for j, x in enumerate(d):
+        guide[f'{i-1}d{j}'] = x
+    for a, sec in enumerate(S):
+        for j, x in enumerate(sec[2]):
+            guide[f'{i-1}s{a}_{j}'] = x
+
+pris = {r for z in SECRET for r in z['d'] + [r for _, L in z['s'] for r in L] if r in guide}
+deja = {k for k in ANCIENS} | COUVERTS
+nouveau = {}  # référence dans le guide -> identifiant dans le jeu
+
+
+def etendre(refs):
+    """Remplace '3s0' par les gestes de la section qui ne sont pris nulle part ailleurs."""
+    for r in refs:
+        if r in guide:
+            yield r
+        else:
+            L = [k for k in guide if k.startswith(r + '_') and k not in pris and k not in deja]
+            assert L, r
+            yield from L
+
+
+liens = {}
+for z, e in enumerate(SECRET, NB):
+    D = list(etendre(e['d']))
+    S = [[f(titre), list(etendre(L))] for titre, L in e['s']]
+    for j, r in enumerate(D):
+        nouveau[r] = f'{z}d{j}'
+    for a, (_, L) in enumerate(S):
+        for j, r in enumerate(L):
+            assert r not in nouveau, r  # un geste ne sert qu'une fois
+            nouveau[r] = f'{z}s{a}_{j}'
+    w = '' if e['w'] is None else c2.W.get(e['w'] + 1, E_GUIDE[e['w']][6])
+    info = ''
+    if e.get('i') == 'PAP':
         info = '<b>Combien de temps garder ses papiers ?</b><br>' + '<br>'.join(f'{f(a)} : {f(b)}' for a, b in c2.KEEP2)
-    if i == 13:
-        need = "un NAS, des disques, du temps"
-    # Les clés courtes économisent de la place : t titre, p promesse, e effort, n il te faut,
-    # d « D'abord », s sections, w à savoir, i infos
-    out.append(dict(t=ti[i - 1], p=f(pr), e=ef, n=f(need), d=[f(x) for x in d], s=[[f(a), [f(x) for x in L]] for _, a, L in S], w=f(why), i=info))
+    jeu.append(dict(t=f(e['t']), p=f(e['p']), u=e['u'], a=e['a'], x=None, n=f(e['n']),
+                    d=[f(guide[r]) for r in D], s=[[t, [f(guide[r]) for r in L]] for t, L in S],
+                    w=f(w), i=info, c=[f(e['c'][0]), f(e['c'][1])]))
+for r, (nom, url) in LIENS_SECRET.items():
+    liens[nouveau[r]] = [f(nom), url]
+for i, e in enumerate(ETAPES):
+    for j, g in enumerate(e['g']):
+        if g[2]:
+            liens[f'{i}d{j}'] = [f(g[2][1]), g[2][2]]
+
+# Rien ne doit se perdre : chaque geste du guide est dans une étape, au niveau secret, ou volontairement écarté
+perdus = [r for r in guide if r not in nouveau and r not in deja]
+assert not perdus, perdus
+
+# La table de conversion des anciennes parties. Les identifiants d'avant sont ceux du guide.
+migration = {r: list(ANCIENS.get(r, [])) + ([nouveau[r]] if r in nouveau else []) for r in guide}
+migration = {r: L for r, L in migration.items() if L}
 
 # Les sources : on retire les « er » en exposant, et chaque lien s'ouvre dans un nouvel onglet
 src = [re.sub(r'<span class=.er.>er</span>', 'er', s).replace("'", "’") for s in SRC]
 src = [re.sub(r"<a href=.([^>]*?).>", lambda m: '<a href="' + m.group(1) + '" target="_blank" rel="noopener">', s) for s in src]
 
-# Écriture de data.js, en plusieurs morceaux. ensure_ascii=False garde les accents lisibles.
-open('site/data.js', 'w').write('// Contenu du guide : t titre, p promesse, e effort, n il te faut, d « d’abord », s sections, w à savoir, i infos\nconst ETAPES=[\n' + ',\n'.join(json.dumps(x, ensure_ascii=False) for x in out) + '\n];\nconst ROUTINE=' + json.dumps([f(x) for x in ROUT], ensure_ascii=False) + ';\nconst SOURCES=' + json.dumps(src, ensure_ascii=False) + ';\n')
+# Les sources propres au jeu, absentes du guide
+lien = lambda url, titre: f'<a href="{url}" target="_blank" rel="noopener">{titre}</a>'
+src += [
+    'Lukic et Papadopoulos, ' + lien('https://www.petsymposium.org/popets/2026/popets-2026-0027.php', 'The Impact of Google’s Manifest Version 3 Update on Ad Blocker Effectiveness') + ', PoPETs, 2026 *',
+    'Bitwarden, ' + lien('https://bitwarden.com/help/new-device-verification/', 'New Device Login Protection') + ', décembre 2026',
+    'Proton, ' + lien('https://proton.me/support/switch-from-gmail-to-proton', 'Switch from Gmail to Proton') + ' et ' + lien('https://proton.me/fr/support/inactive-accounts', 'Comptes inactifs') + ', décembre 2026',
+]
+
+# Écriture de data.js. ensure_ascii=False garde les accents lisibles.
+dire = lambda x: json.dumps(x, ensure_ascii=False)
+morceaux = [
+    '// Fabriqué par atelier/jeu/data.py : ne pas modifier à la main.',
+    '// Les 10 étapes (t titre, p promesse, u durée, a dessin, d gestes, g [phrase, bouton, à déplier],',
+    '// k en savoir plus, r récompense, c chouette), puis les zones secrètes (n il te faut, s sections, w à savoir, i infos)',
+    'const ETAPES=[\n' + ',\n'.join(dire(x) for x in jeu) + '\n];',
+    f'const NB_PRINCIPALES={NB};',
+    'const TEXTE_ECHAUFFEMENT=' + dire([f(x) for x in ECHAUFFEMENT]) + ';',
+    '// Les sites officiels, par geste : [nom affiché, adresse]. À revérifier à chaque édition.',
+    'const LIENS=' + dire(liens) + ';',
+    '// Anciens gestes (jeu en 13 étapes) : les gestes qui les remplacent',
+    'const MIGRATION=' + dire(migration) + ';',
+    'const ROUTINE=' + dire([f(x) for x in ROUT]) + ';',
+    'const SOURCES=' + dire(src) + ';',
+]
+open('site/data.js', 'w').write('\n'.join(morceaux) + '\n')
 
 # La page « Quitter les géants » : ses listes sont écrites dans build.py (le
 # script du guide). Plutôt que de lancer tout build.py, on y repère les trois
@@ -81,30 +163,8 @@ g = lambda T: [[f(x), f(y)] for x, y, _ in T]
 geants = dict(p=[[f(a), f(o), f(w)] for a, o, w, _ in ns['PRIO']], b=g(ns['G2']), c=g(ns['G3']))
 open('site/data.js', 'a').write('// Page « Quitter les géants » : p tout de suite, b ensuite, c quand tu veux\nconst GEANTS=' + json.dumps(geants, ensure_ascii=False) + ';\n')
 
-# Ce que dit la chouette, étape par étape :
-# [quand on part sans rien faire, la question avant de boucler l'étape]
-M = [("Donc ton mot de passe reste le prénom du chat, suivi de 2019. D'accord.", "La phrase de Bitwarden et la clé d'Ente Auth sont écrites sur papier, loin de l'ordi ?"),
-("Le même mot de passe partout, c'est pratique. Pour toi, et pour les voleurs.", "Le fichier d'export est supprimé, corbeille comprise ?"),
-("Si quelqu'un paie avec ta carte ce soir, tu l'apprends quand ?", "L'alerte de paiement, tu l'as déjà vue s'afficher une fois ?"),
-("On te vole l'ordi dans le train, on lit tout. Voilà, c'est dit.", "La clé de récupération est sur papier, et pas seulement dans l'ordi chiffré ?"),
-("Le mot de passe de ta box, c'est encore celui d'origine. Je le sais, tu le sais.", "Firefox est ton navigateur par défaut, pas juste une icône de plus ?"),
-("Combien de notifications depuis le début de la piste ? Je demande, c'est tout.", "Tu as vraiment supprimé des applis, ou tu les as rangées dans un dossier ?"),
-("« Nouveau dossier (4) » te remercie de ta fidélité.", "Les huit dossiers existent pour de vrai, là, sur ton ordi ?"),
-("Ton Bureau compte combien d'icônes ? Prends ton temps, je recompte derrière toi.", "00_A-TRIER est vide ? Vide, vide ?"),
-("Dix ans de photos sur un seul téléphone. Et il est où, là, ton téléphone ?", "Les photos sont à deux endroits, et tu as ouvert les deux pour voir ?"),
-("Tes milliers de mails non lus te disent à demain. Comme hier.", "Tu as envoyé un mail d'essai, et il est arrivé dans la nouvelle boîte ?"),
-("Un disque ne prévient pas avant de lâcher. Moi, je préviens.", "Tu as restauré un dossier, ou tu supposes que ça marche ?"),
-("Tu vas donc y penser toi-même, tous les jours. Bon courage.", "Kopia a déjà tourné sans toi, au moins une fois ?"),
-("Celle-là est facultative, tu as le droit. Mais j'ai vu comment tu regardais les disques.", "Aucune appli n'est ouverte sur Internet, tu as vérifié ?"),
-("Pas de clients ? File. Sinon, ils comptent sur toi.", "L'inscription à la plateforme est finie, ou l'onglet est juste ouvert ?")]
-open('site/data.js', 'a').write('// La chouette : [quand on part sans rien faire, vérification avant de boucler]\nconst CHOUETTE=' + json.dumps([[f(a), f(b)] for a, b in M], ensure_ascii=False) + ';\n')
-
-# Un petit bilan dans le terminal : nombre d'étapes, nombre de cases, début de la première source
-print(len(out), sum(len(x['d']) + sum(len(s[1]) for s in x['s']) for x in out))
-print(src[0][:200])
-
-# La durée estimée des gestes « D'abord » de chaque étape (estimations maison, à corriger à l'usage)
-open('site/data.js', 'a').write('// Durée des gestes « d’abord » : estimations maison, sans l’attente des téléchargements\nconst DUREES=' + json.dumps(["1 h", "1 h 30", "15 min", "1 h", "30 min", "20 min", "15 min", "1 h", "un après-midi", "45 min", "1 h", "30 min", "un week-end", "1 h"], ensure_ascii=False) + ';\n')
+# Un petit bilan dans le terminal
+print(len(jeu), 'étapes et zones,', sum(len(x['d']) + sum(len(q[1]) for q in x.get('s', [])) for x in jeu), 'gestes')
 
 # Les polices, encodées dans le CSS (voir iso/fonts.py)
 from fonts import FONTS

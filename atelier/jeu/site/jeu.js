@@ -5,7 +5,7 @@
    Ce fichier fait tout ce qui bouge : les règles, le monde en 3D,
    le son et l'interface. Il ne contient ni les textes ni les dessins,
    qui viennent de deux autres fichiers chargés juste avant lui :
-     - data.js  définit ETAPES (les 13 étapes et leurs gestes) ;
+     - data.js  définit ETAPES (les 10 étapes, puis le niveau secret) ;
      - art.js   définit ART (les dessins, au format SVG).
    Ces deux fichiers sont fabriqués par jeu/data.py et jeu/art.py :
    on ne les modifie pas à la main.
@@ -39,27 +39,31 @@ const $ = id => document.getElementById(id);
 
 // La piste est une ligne de gauche à droite. Chaque étape est un arrêt
 // sur cette ligne, et la position s'exprime en « x » (des mètres du jeu).
-const NB_ETAPES = ETAPES.length;  // 13 étapes + le bonus
+// Le niveau secret (les zones après la 10e étape) n'existe que si on l'a
+// ouvert : sinon, on retire ses zones, et la piste s'arrête au chalet.
+const CLE_SAUVEGARDE = 'grand-rangement-v2';
+let secretOuvert = false;
+try { secretOuvert = !!JSON.parse(localStorage.getItem(CLE_SAUVEGARDE) || '{}').secret; } catch (e) {}
+if (!secretOuvert) ETAPES.length = NB_PRINCIPALES;
+const NB_ETAPES = ETAPES.length;  // 10, ou 18 avec le niveau secret
 const ECART_ETAPES = 27;          // distance entre deux arrêts
 const X_DEPART = 24;              // position du tout premier arrêt
 
-// Les cinq chapitres : [nom, couleur vive, couleur pâle]
+// Les chapitres : [nom, couleur vive, couleur pâle, première étape]
 const CHAPITRES = [
-  ['Protéger',    '#6EC1E4', '#BFE3F3'],
-  ['Nettoyer',    '#FBEE86', '#FDF7C4'],
-  ['Ranger',      '#F5AE82', '#FBD9C3'],
-  ['Faire durer', '#2AA198', '#A9DBD5'],
-  ['En bonus',    '#E5446D', '#F7C3D0'],
+  ['Les indispensables', '#6EC1E4', '#BFE3F3', 0],
+  ['Quand tu veux',      '#F5AE82', '#FBD9C3', 4],
+  ['Niveau secret',      '#A98FDC', '#DDD1F3', NB_PRINCIPALES],
 ];
 
 // À quel chapitre appartient l'étape n° i (en partant de 0) ?
-// Étapes 0 à 2 : Protéger, 3 à 5 : Nettoyer, 6 à 9 : Ranger,
-// 10 à 12 : Faire durer, au-delà : En bonus.
-const chapitreDe = i =>
-  i < 3 ? 0 :
-  i < 6 ? 1 :
-  i < 10 ? 2 :
-  i < 13 ? 3 : 4;
+const chapitreDe = i => i < 4 ? 0 : i < NB_PRINCIPALES ? 1 : 2;
+
+// Les zones secrètes ont une lettre au lieu d'un numéro : A, B, C...
+const estSecrete = i => i >= NB_PRINCIPALES;
+const lettre = i => String.fromCharCode(65 + i - NB_PRINCIPALES);
+const numero = i => estSecrete(i) ? lettre(i) : i + 1;
+const nomEtape = i => estSecrete(i) ? 'Zone ' + lettre(i) : 'Étape ' + (i + 1);
 
 // Position x de l'arrêt n° i sur la piste
 const xEtape = i => X_DEPART + i * ECART_ETAPES;
@@ -112,7 +116,7 @@ const policesPretes = new Promise(tenir => {
 // commencées ne seraient plus reconnues, et tout le monde repartirait à zéro.
 // C'est pour ça que ces noms restent courts et un peu obscurs.
 
-const CLE_SAUVEGARDE = 'grand-rangement-v1';
+const ANCIENNE_CLE = 'grand-rangement-v1';  // les parties du jeu en 13 étapes
 let partieLancee = false;  // devient vrai quand on clique sur « Jouer »
 
 // Une partie toute neuve. Signification des champs :
@@ -123,6 +127,8 @@ let partieLancee = false;  // devient vrai quand on clique sur « Jouer »
 //   vu    étapes déjà visitées
 //   j     promesses (« Plus tard, promis »), par étape
 //   o     récompenses déjà données, pour ne pas les donner deux fois
+//   l     équipements gagnés (luge, masque, thermos, cape)
+//   secret  1 si le niveau secret est ouvert
 //   ski   1 si la personne préfère les skis à la luge
 //   a     habits achetés            h     habits portés
 //   noms  prénoms des bébés chouettes
@@ -130,7 +136,7 @@ let partieLancee = false;  // devient vrai quand on clique sur « Jouer »
 // D'autres champs s'ajoutent en cours de partie : rdv (le rendez-vous
 // agenda), lien (le site officiel ouvert), tour, libre, sal, son.
 const partieVierge = () => ({
-  x: 5, c: {}, f: 0, p: 0, vu: {}, j: {}, o: {},
+  x: 5, c: {}, f: 0, p: 0, vu: {}, j: {}, o: {}, l: {}, secret: 0,
   ski: 0, d: 0, a: {}, h: {}, noms: {}, la: 0,
 });
 let etat = partieVierge();
@@ -143,32 +149,65 @@ const sauvegarder = () => {
   try { localStorage.setItem(CLE_SAUVEGARDE, JSON.stringify(etat)); } catch (e) {}
 };
 
+// Convertit une partie du jeu en 13 étapes. Les coches suivent la table
+// MIGRATION (data.js), les flocons, habits et équipements sont gardés.
+// L'ancienne sauvegarde reste en place, au cas où.
+function convertir(v1) {
+  const e = partieVierge();
+  for (const k of ['f', 'd', 'p', 'a', 'h', 'ski', 'son', 'la', 'libre']) if (v1[k] !== undefined) e[k] = v1[k];
+  for (const k in v1.c) if (v1.c[k]) for (const n of MIGRATION[k] || []) {
+    e.c[n] = 1;
+    e.o['g' + n] = 1;  // ses flocons ont déjà été donnés
+  }
+  if (v1.c['0d0']) e.l.luge = 1;
+  if (v1.c['4d1']) e.l.masque = 1;
+  if (v1.c['10d1']) e.l.cape = 1;
+  // Les prénoms : l'œuf garde le sien, les autres vont aux étapes déjà bouclées, dans l'ordre
+  const noms = { ...(v1.noms || {}) };
+  if (noms[-1]) e.noms[-1] = noms[-1];
+  delete noms[-1];
+  const libres = Object.values(noms);
+  for (let i = 0; i < NB_PRINCIPALES; i++) if (ETAPES[i].d.every((_, j) => e.c[i + 'd' + j])) {
+    e.o['e' + i] = e.o['f' + i] = 1;
+    if (ETAPES[i].r) e.l[ETAPES[i].r[0]] = 1;
+    if (libres.length) e.noms[i] = libres.shift();
+  }
+  if (v1.rdv) { const k = (MIGRATION[v1.rdv.k] || [])[0]; if (k && parseInt(k) < NB_PRINCIPALES && !e.c[k]) e.rdv = { k, t: v1.rdv.t }; }
+  return e;
+}
+
 // Au chargement : reprendre la partie sauvegardée, s'il y en a une valide.
 // Object.assign garde les champs de partieVierge que l'ancienne
 // sauvegarde n'avait pas encore.
 try {
   const sauvee = JSON.parse(localStorage.getItem(CLE_SAUVEGARDE) || 'null');
   if (sauvee && sauvee.c) etat = Object.assign(etat, sauvee);
+  else {
+    const ancienne = JSON.parse(localStorage.getItem(ANCIENNE_CLE) || 'null');
+    if (ancienne && ancienne.c) etat = convertir(ancienne);
+  }
 } catch (e) {}
 
 // L'échauffement : un geste de deux minutes (code à 6 chiffres sur le
 // téléphone), qui fait éclore l'œuf posé dans la luge dès le départ.
-const ECHAUFFEMENT = '0s1_1';
+const ECHAUFFEMENT = '0e';
+
+// Un rendez-vous pris dans une zone secrète refermée ne mène plus nulle part
+if (etat.rdv && parseInt(etat.rdv.k) >= NB_ETAPES) delete etat.rdv;
 
 // Les identifiants des gestes se lisent ainsi :
-//   '4d1'   étape 4, geste « D'abord » n° 1
-//   '4s2'   étape 4, geste « Pour aller plus loin » n° 2
+//   '4d1'     5e étape, 2e geste (on compte à partir de 0)
+//   '12s0_2'  3e zone secrète, 1re section, 3e geste
 
-// Combien de gestes « D'abord » sont cochés à l'étape i ?
+// Combien de gestes sont cochés à l'étape i ?
 const nbGestesFaits = i => ETAPES[i].d.filter((_, j) => etat.c[i + 'd' + j]).length;
 
 // Une étape est bouclée quand tous ses gestes « D'abord » sont cochés.
 const etapeBouclee = i => nbGestesFaits(i) === ETAPES[i].d.length;
 
 // Combien de gestes « Pour aller plus loin » sont cochés à l'étape i ?
-// (L'échauffement est rangé parmi eux, mais il ne compte pas.)
 const nbBonusFaits = i => Object.keys(etat.c)
-  .filter(k => etat.c[k] && k.startsWith(i + 's') && k !== ECHAUFFEMENT)
+  .filter(k => etat.c[k] && k.startsWith(i + 's'))
   .length;
 
 // La liste des bébés chouettes nés : -1 pour celui de l'œuf (s'il a éclos),
@@ -224,6 +263,9 @@ const HABITS = {
   ] },
 };
 
+// Le bonnet de nerd n'apparaît qu'au niveau secret
+if (secretOuvert) HABITS.b.l.push(['nerd', 'Nerd', 0, '#8BE04A']);
+
 // Combien d'étapes sont bouclées en tout ?
 const nbEtapesBouclees = () => ETAPES.filter((_, i) => etapeBouclee(i)).length;
 
@@ -258,17 +300,11 @@ const dessin = (nom, cadre) =>
 // La petite icône de flocon affichée à côté des prix
 const ICONE_FLOCON = '<svg class="floc" viewBox="0 0 24 24" aria-hidden="true" stroke="#D9305F" stroke-width="2.8" stroke-linecap="round"><path d="M12 2v20M3.3 7l17.4 10M20.7 7L3.3 17"/></svg>';
 
-// Les gestes qui comptent double : ils font gagner un équipement.
-//   n : ce qu'on gagne    q : la question de la chouette avant de valider
-//   t : le message de victoire    a : le nom de l'équipement dans le décor
-const LOTS = {
-  '0d0':  { n: 'la luge', q: 'Bitwarden est installé, et au moins un mot de passe est rangé dedans ?', t: 'Tu gagnes la luge ! Elle file plus vite que les skis.', a: 'luge' },
-  '4d1':  { n: 'le masque anti-pub', q: 'uBlock Origin est bien dans Firefox ? Son icône est là, en haut à droite ?', t: 'Tu gagnes le masque anti-pub ! Les pubs tombent avant même que tu arrives.', a: 'masque' },
-  '10d1': { n: 'la cape', q: 'Kopia a vraiment fini une première sauvegarde ?', t: 'Tu gagnes la cape ! Garde Espace appuyé pour planer.', a: 'cape' },
-};
-
 // Le geste k est-il coché ?
 const estFait = k => !!etat.c[k];
+
+// L'équipement est-il gagné ? (luge, masque, thermos, cape : voir r dans data.js)
+const aGagne = nom => !!etat.l[nom];
 
 // Habille la chouette dans le décor 3D. La vraie fonction est installée
 // plus bas, une fois le décor construit ; d'ici là, elle ne fait rien.
@@ -278,6 +314,8 @@ let equiper = () => {};
 // Son numéro (50) sert seulement à la distinguer des vraies étapes.
 const X_GEANTS = X_DEPART + 3 * ECART_ETAPES - 11;
 const HALTE_GEANTS = 50;
+
+const X_PANNEAU = X_GEANTS - 5.6;  // le panneau à l'entrée de la ville
 
 // Les huit paysages traversés, de gauche à droite (un air de musique chacun)
 const LIEUX = ['La forêt', 'Le lac gelé', 'La ville des géants', 'Le village bien rangé', 'Le marché de Noël', 'La grotte de glace', 'Les sommets', 'Le dernier refuge'];
@@ -334,8 +372,8 @@ const hauteurCable = x =>
 // Ces gabarits sont longs et tiennent sur peu de lignes, car un retour
 // à la ligne à l'intérieur changerait la page affichée.
 //
-// Les numéros de carte : 0 à 13 pour les étapes, 14 pour l'arrivée
-// (NB_ETAPES), 50 pour la ville des géants, et trois cartes à part :
+// Les numéros de carte : 0 à 9 pour les étapes, 10 à 17 pour les zones
+// secrètes, le suivant pour l'arrivée (NB_ETAPES), 50 pour la ville des géants, et trois cartes à part :
 // 97 la liste des étapes, 98 le vestiaire, 99 « À propos ».
 
 let carteOuverte = -1;    // la carte affichée en ce moment (-1 : aucune)
@@ -358,55 +396,26 @@ function majPiste() {
 
   // Un cube par étape : couleur vive si bouclée, pâle si commencée, blanc sinon.
   // Puis les flèches précédente / suivante, avec le nom de l'endroit au milieu.
-  $('piste').innerHTML=`<div class="cubes">${ETAPES.map((e,i)=>`<button data-i="${i}" class="${etapeIci===i?'ici':''}" aria-label="Aller à : ${e.t}${etapeBouclee(i)?' (terminée)':''}" title="${e.t}">${cubeEtape(etapeBouclee(i)?CHAPITRES[chapitreDe(i)][1]:nbGestesFaits(i)?CHAPITRES[chapitreDe(i)][2]:'#fff',i<13?i+1:'+')}</button>`).join('')}</div>
-  <div class="pas"><button data-i="${etapeIci-1}" aria-label="Étape précédente" ${horsEtape||!etapeIci?'disabled':''}>${fleche('M15 5l-7 7 7 7')}</button><button data-liste>${horsEtape?'Départ':etapeIci===NB_ETAPES?'Arrivée':etapeIci===13?'Bonus':`Étape ${etapeIci+1} sur 13`} ${fleche('M5 15l7-7 7 7')}</button><button data-i="${horsEtape?0:etapeIci+1}" aria-label="Étape suivante" ${etapeIci===NB_ETAPES?'disabled':''}>${fleche('M9 5l7 7-7 7')}</button></div>`;
+  $('piste').innerHTML=`<div class="cubes">${ETAPES.map((e,i)=>`<button data-i="${i}" class="${etapeIci===i?'ici':''}" aria-label="Aller à : ${e.t}${etapeBouclee(i)?' (terminée)':''}" title="${e.t}">${cubeEtape(etapeBouclee(i)?CHAPITRES[chapitreDe(i)][1]:nbGestesFaits(i)?CHAPITRES[chapitreDe(i)][2]:'#fff',numero(i))}</button>`).join('')}</div>
+  <div class="pas"><button data-i="${etapeIci-1}" aria-label="Étape précédente" ${horsEtape||!etapeIci?'disabled':''}>${fleche('M15 5l-7 7 7 7')}</button><button data-liste>${horsEtape?'Départ':etapeIci===NB_ETAPES?'Arrivée':estSecrete(etapeIci)?nomEtape(etapeIci):`Étape ${etapeIci+1} sur ${NB_PRINCIPALES}`} ${fleche('M5 15l7-7 7 7')}</button><button data-i="${horsEtape?0:etapeIci+1}" aria-label="Étape suivante" ${etapeIci===NB_ETAPES?'disabled':''}>${fleche('M9 5l7 7-7 7')}</button></div>`;
 
   // Les compteurs du haut : gestes faits, flocons à dépenser, pubs renversées
   $('nG').textContent = Object.values(etat.c).filter(Boolean).length;
   $('nF').textContent = soldeFlocons();
   $('nP').textContent = etat.p;
+  // Au tout début, on cache le vestiaire et les flocons : ils arrivent avec la première récompense
+  document.body.classList.toggle('debut', !etat.f && !bebesNes().length);
 }
 
 let etapeIci = -1;  // l'étape la plus proche de la chouette, sur la piste
 
-// Les boutons « Le faire maintenant » : [nom affiché, site officiel].
-// Sites officiels vérifiés en décembre 2026. À revérifier à chaque édition.
-const LIENS = {
-  '0d0':  ['Bitwarden',        'https://bitwarden.com/download/'],
-  '0d3':  ['Ente Auth',        'https://ente.com/auth/'],
-  '1d0':  ['le mode d’emploi', 'https://bitwarden.com/help/import-data/'],
-  '2d2':  ['Filigrane Facile', 'https://filigrane.beta.gouv.fr/'],
-  '3d1':  ['Linux Mint',       'https://www.linuxmint.com/download.php'],
-  '4d0':  ['Firefox',          'https://www.firefox.com/fr/'],
-  '4d1':  ['uBlock Origin',    'https://addons.mozilla.org/fr/firefox/addon/ublock-origin/'],
-  '8d1':  ['NAPS2',            'https://www.naps2.com/'],
-  '9d0':  ['Proton Mail',      'https://proton.me/fr/mail'],
-  '10d1': ['KopiaUI',          'https://kopia.io/docs/installation/'],
-  '11d1': ['UniGetUI',         'https://devolutions.net/unigetui/'],
-  '12d0': ['OpenMediaVault',   'https://www.openmediavault.org/download.html'],
-  '12d3': ['WireGuard',        'https://www.wireguard.com/install/'],
-};
-
-// Une case à cocher pour le geste id, suivie de son bouton « Le faire
+// Une case à cocher (niveau secret) pour le geste id, suivie de son bouton « Le faire
 // maintenant » s'il a un site officiel et n'est pas encore coché.
 const caseACocher = (id, texte) => `<label><input type="checkbox" id="c${id}" data-k="${id}" ${etat.c[id]?'checked':''}><span>${texte}</span></label>${LIENS[id]&&!etat.c[id]?`<a class="faire" data-lien="${id}" href="${LIENS[id][1]}" target="_blank" rel="noopener">Le faire maintenant <i>ouvre ${LIENS[id][0]}</i></a>`:''}`;
 
-// Des intitulés courts, pour les rendez-vous et l'agenda
-const TEXTES_COURTS = {
-  '0s1_1': 'Mettre un code à 6 chiffres sur le téléphone',
-  '0d0':   'Installer Bitwarden',
-  '0d1':   'Choisir la phrase secrète de Bitwarden',
-  '0d2':   'Changer le mot de passe de mes boîtes mail',
-  '0d3':   'Installer Ente Auth',
-  '0d4':   'Activer la double authentification',
-  '4d0':   'Installer Firefox',
-  '4d1':   'Ajouter uBlock Origin à Firefox',
-  '10d1':  'Lancer une première sauvegarde avec KopiaUI',
-};
-
-// L'intitulé court du geste k. Sans intitulé prévu, on prend le texte du
-// geste, sans ses balises HTML, et on le coupe à la première ponctuation.
-const texteCourt = k => TEXTES_COURTS[k] || ETAPES[parseInt(k)].d[+k.split('d')[1]]
+// L'intitulé court du geste k, pour les rendez-vous et l'agenda : sans
+// balises HTML, coupé à la première ponctuation.
+const texteCourt = k => (k === ECHAUFFEMENT ? TEXTE_ECHAUFFEMENT[0] : ETAPES[parseInt(k)].d[+k.split('d')[1]])
   .replace(/<[^>]+>/g, '')
   .split(/ ?[?:,;(]/)[0];
 
@@ -414,8 +423,8 @@ const texteCourt = k => TEXTES_COURTS[k] || ETAPES[parseInt(k)].d[+k.split('d')[
 // d'abord une sélection faite à la main, puis tous les gestes « D'abord »
 // dans l'ordre. On retire ceux déjà faits et les doublons.
 const gestesAProposer = () => [
-  ECHAUFFEMENT, '0d0', '4d0', '4d1', '0d2', '0d3', '10d1', '2d0', '5d2', '3d2', '6d0',
-  ...ETAPES.slice(0, 12).flatMap((e, i) => e.d.map((_, q) => i + 'd' + q)),
+  ECHAUFFEMENT, '0d0', '0d1', '1d0', '1d2', '2d0', '3d1', '4d0',
+  ...ETAPES.slice(0, NB_PRINCIPALES).flatMap((e, i) => e.d.map((_, q) => i + 'd' + q)),
 ].filter((k, rang, liste) => !etat.c[k] && liste.indexOf(k) === rang);
 
 // Ouvre la carte de l'étape i (ou de l'arrivée, ou de la ville des géants)
@@ -432,38 +441,87 @@ function ouvrir(i) {
   if (i === NB_ETAPES) return arrivee();
   if (i === HALTE_GEANTS) return geants();
 
+  if (!estSecrete(i)) return renduEtape(i);
+
   const etape = ETAPES[i];
   const [nomChapitre, , couleurPale] = CHAPITRES[chapitreDe(i)];
-  // Nombre de gestes « Pour aller plus loin » (l'échauffement de l'étape 1 n'y compte pas)
-  const nbBonus = etape.s.reduce((total, groupe) => total + groupe[1].length, 0) - (i ? 0 : 1);
+  // Nombre de gestes « Pour aller plus loin »
+  const nbBonus = etape.s.reduce((total, groupe) => total + groupe[1].length, 0);
 
-  // La carte : en-tête, échauffement (étape 1 seulement), gestes « D'abord »,
+  // Une zone secrète : en-tête, gestes « D'abord »,
   // matériel, bloc « Pour aller plus loin », la chouette, puis les boutons.
-  carte.innerHTML=`<article style="--pc:${couleurPale}" aria-label="${etape.t}"><header><small><span>${nomChapitre} · ${i<13?`étape ${i+1} sur 13`:'facultatif'}</span><span class="nb">≈ ${DUREES[i]}</span></small><h2>${etape.t}</h2><p>${etape.p}</p></header>
-  <div class="corps">${i?'':`<div class="abord echauf">${dessin(etat.c[ECHAUFFEMENT]?'bebe2':'oeuf')}<div><h3>Échauffement <i>2 minutes</i></h3>${caseACocher(ECHAUFFEMENT,etape.s[1][1][1])}<p id="ech">${etat.c[ECHAUFFEMENT]?'L’œuf a éclos.':'Un œuf attend dans la luge. Ce geste le fait éclore.'}</p></div></div>`}<div class="abord"><h3>D’abord <i>si tu ne fais que ça, c’est déjà bien</i></h3>${etape.d.map((t,j)=>caseACocher(i+'d'+j,t)).join('')}</div>
+  carte.innerHTML=`<article style="--pc:${couleurPale}" aria-label="${etape.t}"><header><small><span>${nomChapitre} · zone ${lettre(i)}</span><span class="nb">≈ ${etape.u}</span></small><h2>${etape.t}</h2><p>${etape.p}</p></header>
+  <div class="corps">${i===NB_PRINCIPALES?'<p class="note">Ici, plus personne ne te tient la main. Rien n’est obligatoire, et tout prend plus de temps.</p>':''}<div class="abord"><h3>D’abord <i>si tu ne fais que ça, c’est déjà bien</i></h3>${etape.d.map((t,j)=>caseACocher(i+'d'+j,t)).join('')}</div>
   <p class="note"><strong>Il te faut :</strong> ${etape.n}</p>${etape.w?`<p class="note">${etape.w}</p>`:''}
-  <details class="plus" ${etapeBouclee(i)?'open':''}><summary><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3.400" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9l7 7 7-7"/></svg><span><b>Pour aller plus loin</b><i>${etape.s.map(s=>s[0]).join(', ')}</i></span><em id="suiteN">${nbBonusFaits(i)} / ${nbBonus}</em></summary>${etape.s.map((s,a)=>`<h3>${s[0]}</h3>${s[1].map((t,j)=>i+'s'+a+'_'+j===ECHAUFFEMENT?'':caseACocher(i+'s'+a+'_'+j,t)).join('')}`).join('')}${etape.i?`<p class="note">${etape.i}</p>`:''}</details></div>
+  <details class="plus" ${etapeBouclee(i)?'open':''}><summary><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3.400" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9l7 7 7-7"/></svg><span><b>Pour aller plus loin</b><i>${etape.s.map(s=>s[0]).join(', ')}</i></span><em id="suiteN">${nbBonusFaits(i)} / ${nbBonus}</em></summary>${etape.s.map((s,a)=>`<h3>${s[0]}</h3>${s[1].map((t,j)=>caseACocher(i+'s'+a+'_'+j,t)).join('')}`).join('')}${etape.i?`<p class="note">${etape.i}</p>`:''}</details></div>
   <div id="hibou" hidden></div><footer><button data-a="fermer">Fermer</button><button class="go" data-a="suite">${i<NB_ETAPES-1?'Halte suivante →':'Vers le chalet →'}</button></footer></article>`;
 }
 
-// La carte de la ville des géants : par quoi remplacer les services des
-// grandes plateformes. Le signe † marque les outils pas entièrement open source.
+// ---- Les 10 étapes : un geste à la fois ----
+
+const lienOfficiel = (k, b) => b ? `<a class="agir" ${k?`data-lien="${k}"`:''} href="${b[1]}" target="_blank" rel="noopener">${b[0]}</a>` : '';
+const pli = (titre, corps) => `<details class="savoir"><summary>${titre}</summary>${corps}</details>`;
+
+// Le geste à montrer : l'échauffement d'abord (sauf si on l'a passé), puis le premier pas encore fait
+function gesteCourant(i) {
+  const reste = ETAPES[i].d.findIndex((_, j) => !etat.c[i + 'd' + j]);
+  if (!i && !etat.c[ECHAUFFEMENT] && (!etat.o.echp || reste < 0)) return ECHAUFFEMENT;
+  return reste < 0 ? null : i + 'd' + reste;
+}
+
+// Dessine la carte de l'étape i : ce qui est fait, puis UN geste, son
+// bouton, et de quoi creuser, toujours replié.
+function renduEtape(i, sansAnimation) {
+  const etape = ETAPES[i], k = gesteCourant(i), j = k && k !== ECHAUFFEMENT ? +k.split('d')[1] : -1;
+  const [nomChapitre, , couleurPale] = CHAPITRES[chapitreDe(i)];
+  const bouclee = etapeBouclee(i);
+  const faits = etape.d.map((t, q) => etat.c[i + 'd' + q] ? `<button class="fait" data-defaire="${i}d${q}" title="Décocher">${t}</button>` : '').join('');
+  const savoir = etape.k.filter(q => bouclee || q[0] === j).map(([, question, reponse, b]) => pli(question, `<p>${reponse}</p>${b?lienOfficiel('', [b[0], b[2]]):''}`)).join('');
+
+  let geste;
+  if (k === ECHAUFFEMENT) geste = `<div class="geste echauf">${dessin('oeuf')}<div><small>Échauffement, 2 minutes</small><h3>${TEXTE_ECHAUFFEMENT[0]}</h3><p>${TEXTE_ECHAUFFEMENT[1]}</p></div></div>`;
+  else if (k) {
+    const [phrase, b, plus] = etape.g[j];
+    geste = `<div class="geste"><small>Geste ${j+1} sur ${etape.d.length}</small><h3>${etape.d[j]}</h3><p>${phrase}</p>${b?lienOfficiel(k, [b[0], b[2]]):''}${plus?pli(plus[0], `<p>${plus[1]}</p>${plus[2]?lienOfficiel('', [plus[2][0], plus[2][2]]):''}`):''}</div>`;
+  } else geste = i === 3 ?
+    '<div class="geste"><h3>Tu as fait l’essentiel.</h3><p>Tu peux t’arrêter là, et être fier. Ou continuer, un soir où il neige.</p></div>' :
+    '<div class="geste"><h3>C’est bouclé.</h3><p>La chouette est fière. Elle ne le dira pas.</p></div>';
+
+  const pied = k ?
+    `<button data-a="${k===ECHAUFFEMENT?'passer':'plustard'}">${k===ECHAUFFEMENT?'Passer':'Plus tard'}</button><button class="go" data-fait="${k}">C’est fait ✓</button>` :
+    i === 3 ? '<button data-a="chalet">M’arrêter là</button><button class="go" data-a="suite">Continuer à skier →</button>' :
+    `<button data-a="fermer">Fermer</button><button class="go" data-a="suite">${i<NB_ETAPES-1?'Halte suivante →':'Vers le chalet →'}</button>`;
+
+  $('carte').innerHTML=`<article class="${sansAnimation?'fixe':''}" style="--pc:${couleurPale}" aria-label="${etape.t}"><header><small><span>${nomChapitre} · étape ${i+1} sur ${NB_PRINCIPALES}</span><span class="nb">≈ ${etape.u}</span></small><h2>${etape.t}</h2><p>${etape.p}</p><button class="croix" data-a="fermer" aria-label="Fermer">×</button></header>
+  <div class="corps">${faits?`<div class="faits">${faits}</div>`:''}${geste}${savoir?`<div class="savoirs">${bouclee?'<small>En savoir plus</small>':''}${savoir}</div>`:''}</div>
+  <div id="hibou" hidden></div><footer>${pied}</footer></article>`;
+}
+
+// La carte de la ville des géants : d'abord les victoires du joueur, puis,
+// repliée, la liste complète des remplaçants. Le signe † marque les outils
+// pas entièrement open source.
 function geants() {
-  const puces = liste => liste.map(([service, remplacant]) => `<li>${service} : ${remplacant.includes('†')?remplacant:`<b>${remplacant}</b>`}</li>`).join('');
+  const puces = liste => `<ul>${liste.map(([service, remplacant]) => `<li>${service} : ${remplacant.includes('†')?remplacant:`<b>${remplacant}</b>`}</li>`).join('')}</ul>`;
+  const lignes = [['Mots de passe de Chrome', 'Bitwarden', '0d1'], ['Chrome', 'Firefox et uBlock Origin', '1d2'], ['Word, Excel, Google Docs', 'LibreOffice', '2d0'], ['Gmail', 'Proton Mail', '5d0']];
+  const vaincus = lignes.slice(0, 3).filter(l => estFait(l[2])).length;
   $('carte').innerHTML=`<article style="--pc:#D3D0DD"><header><small><span>La ville des géants</span></small><h2>Quitter les géants</h2><p>Ici, tout est gratuit, et tout te regarde. Tu ne fais que passer.</p></header>
-  <div class="corps"><div class="abord"><h3>Tout de suite <i>gros effet, ou très facile</i></h3>${GEANTS.p.map(([t,o,w])=>`<p class="note"><b class="v">${t}</b>, ${o}. ${w}</p>`).join('')}</div><h3>Ensuite</h3><ul>${puces(GEANTS.b)}</ul><h3>Quand tu veux</h3><ul>${puces(GEANTS.c)}</ul></div>
+  <div class="corps">${vaincus===3?'<p class="note">Trois géants de moins. Ils ne t’ont pas vu passer.</p>':''}<div class="bilan">${lignes.map(([service, outil, k]) => `<button data-va="${parseInt(k)}" class="${estFait(k)?'ok':''}"><span>${service}</span><b>${outil}</b><i>${estFait(k)?'Fait ✓':parseInt(k)>3?'Plus loin sur la piste':'Y retourner'}</i></button>`).join('')}</div>
+  ${pli('C’est qui, les géants ?', '<p>Google, Apple, Meta, Amazon et Microsoft. Ils gardent nos mails, nos photos et nos trajets. Plus tout est chez eux, plus il est dur d’en partir.</p>')}${pli('Tous les remplaçants', `<h3>Ensuite</h3>${puces(GEANTS.b)}<h3>Quand tu veux</h3>${puces(GEANTS.c)}<p>† Gratuit, mais pas entièrement open source.</p>`)}</div>
   <footer><button data-a="fermer">Fermer</button><button class="go" data-a="suite">Traverser la ville →</button></footer></article>`;
 }
+
 // La carte d'arrivée : le bilan, le rendez-vous, les promesses en attente, la routine
 function arrivee() {
   const nbGestes = Object.values(etat.c).filter(Boolean).length;
   const nbBouclees = ETAPES.filter((_, i) => etapeBouclee(i)).length;
   // Les étapes promises (« Plus tard, promis ») et pas encore bouclées
   const promesses = ETAPES.map((_, i) => i).filter(i => etat.j[i] && !etapeBouclee(i));
+  const essentiels = [['Bitwarden', '0d1'], ['Firefox', '1d0'], ['LibreOffice', '2d0'], ['Tes trois copies', '3d3']];
   const s = n => n > 1 ? 's' : '';  // un « s » au pluriel
 
   $('carte').innerHTML=`<article style="--pc:#FBEE86"><header><small><span>Arrivée</span></small><h2>${nbGestes?'Un chocolat chaud':'Un chocolat tiède'}</h2><p>${nbGestes?`${nbBouclees} étape${s(nbBouclees)} bouclée${s(nbBouclees)}, ${nbGestes} geste${s(nbGestes)} fait${s(nbGestes)}, ${etat.f} flocon${s(etat.f)} et ${etat.p} pub${s(etat.p)} au tapis.${bebesNes().length?` ${pluriel(bebesNes().length,'bébé')} au chaud.`:''}`:`Zéro geste, ${etat.f} flocon${s(etat.f)}. Belle descente. Et tes mots de passe, on en parle ?`}</p></header>
-  <div class="corps"><div id="blocrdv">${blocRdv()}</div>${promesses.length?`<h3>Tu m’as fait ${promesses.length} promesse${s(promesses.length)}</h3><p>Je les ai notées. J’ai une très bonne mémoire, et de grands yeux.</p><p class="prom">${promesses.map(i=>`<button data-va="${i}">${ETAPES[i].t}</button>`).join('')}</p>`:''}<h3>Et après : la routine</h3><p>Le grand rangement ne se refait pas. Ces huit gestes, une fois par trimestre, suffisent.</p><ul>${ROUTINE.map(r=>`<li>${r}</li>`).join('')}</ul></div>
+  <div class="corps"><div class="bilan">${essentiels.map(([t, k]) => `<button data-va="${parseInt(k)}" class="${estFait(k)?'ok':''}"><b>${t}</b><i>${estFait(k)?'Fait ✓':'Y aller'}</i></button>`).join('')}</div><div id="blocrdv">${blocRdv()}</div>${promesses.length?`<h3>Tu m’as fait ${promesses.length} promesse${s(promesses.length)}</h3><p>Je les ai notées. J’ai une très bonne mémoire, et de grands yeux.</p><p class="prom">${promesses.map(i=>`<button data-va="${i}">${ETAPES[i].t}</button>`).join('')}</p>`:''}${pli('Et après : la routine', `<p>Le grand rangement ne se refait pas. Ces huit gestes, une fois par trimestre, suffisent.</p><ul>${ROUTINE.map(r=>`<li>${r}</li>`).join('')}</ul>`)}${pli('Tu veux tout, dans le détail ?', '<p>Voici le guide complet à imprimer, en 13 étapes : <a href="guide/Le-grand-rangement-d-hiver.pdf">en couleur</a> ou <a href="guide/Le-grand-rangement-d-hiver_eco-encre.pdf">en éco-encre</a>.</p>')}
+  ${secretOuvert?'':'<div class="grotte"><h3>Tu te sens un peu nerd ?</h3><p>Linux, NAS, chiffrement. Rien d’obligatoire.</p><button data-a="secret">Entrer dans la grotte</button></div>'}</div>
   <footer><button data-a="infos">Sources</button><button class="go" data-a="suite">Repartir pour un tour →</button></footer></article>`;
 }
 
@@ -476,7 +534,7 @@ function infos() {
   carte.hidden = false;
   carte.className = 'on';
   carte.innerHTML=`<article style="--pc:#FBD9C3"><header><small><span>Édition 2026-2027</span></small><h2>À propos du guide</h2><p>Tout a été vérifié en décembre 2026 et vaut pour cette saison. Le guide sera actualisé ensuite.</p></header>
-  <div class="corps"><h3>Les outils</h3><p>Ceux <b>en vert</b> sont open source et utilisables gratuitement. Le signe † marque les exceptions : gratuits, mais pas entièrement open source (DuckDuckGo, Qwant, WizTree, TrueNAS).</p>${/claude/.test(location.hostname)||location.protocol==='file:'?'':'<h3>Le guide à imprimer</h3><p><a href="guide/Le-grand-rangement-d-hiver.pdf">En couleur</a> ou <a href="guide/Le-grand-rangement-d-hiver_eco-encre.pdf">en version éco-encre</a>, en PDF.</p>'}<h3>Tes données</h3><p>Tes coches sont enregistrées dans ce navigateur, sur cet appareil. Personne d’autre ne les voit.</p><h3>Sources</h3><ol>${SOURCES.map(s=>`<li>${s}</li>`).join('')}</ol><p>* Étude évaluée par les pairs. Les conseils sans source relèvent de l’usage courant.</p><h3>Open source</h3><p>Tout est public sur <a href="https://github.com/ArnGui/rangement-hiver" target="_blank" rel="noopener">GitHub</a> : le code sous licence MIT, les textes, les dessins et le guide sous licence CC BY-SA 4.0. Reprends, adapte, partage, en citant la source.</p><h3>Merci</h3><p>L’idée du monde en papier vient du <a href="https://github.com/andrewwoan/mr-pandas-psychologically-safe-portfolio" target="_blank" rel="noopener">portfolio de Mr. Panda</a>, d’Andrew Woan. Dessins et code sont originaux, avec Three.js et la police Atkinson Hyperlegible.</p><p class="signe">Jeu fait avec le <svg viewBox="0 0 24 24" role="img" aria-label="cœur"><path d="M12 21C4 15 2 10.500 3.500 7 5 3.500 9.500 3.500 12 7c2.500-3.500 7-3.500 8.500 0C22 10.500 20 15 12 21z" fill="#E5446D" stroke="#B3224F" stroke-width="1.800"/></svg> par Arnaud G. et Claude, évidemment.</p><p><button data-a="zero">Tout décocher et recommencer</button></p></div>
+  <div class="corps"><h3>Les outils</h3><p>Ceux <b>en vert</b> sont open source et utilisables gratuitement. Le signe † marque les exceptions : gratuits, mais pas entièrement open source (DuckDuckGo, Qwant, WizTree, TrueNAS).</p>${/claude/.test(location.hostname)||location.protocol==='file:'?'':'<h3>Le guide complet à imprimer</h3><p><a href="guide/Le-grand-rangement-d-hiver.pdf">En couleur</a> ou <a href="guide/Le-grand-rangement-d-hiver_eco-encre.pdf">en version éco-encre</a>, en PDF.</p>'}<h3>Tes données</h3><p>Tes coches sont enregistrées dans ce navigateur, sur cet appareil. Personne d’autre ne les voit.</p><h3>Sources</h3><ol>${SOURCES.map(s=>`<li>${s}</li>`).join('')}</ol><p>* Étude évaluée par les pairs. Les conseils sans source relèvent de l’usage courant.</p><h3>Open source</h3><p>Tout est public sur <a href="https://github.com/ArnGui/rangement-hiver" target="_blank" rel="noopener">GitHub</a> : le code sous licence MIT, les textes, les dessins et le guide sous licence CC BY-SA 4.0. Reprends, adapte, partage, en citant la source.</p><h3>Merci</h3><p>L’idée du monde en papier vient du <a href="https://github.com/andrewwoan/mr-pandas-psychologically-safe-portfolio" target="_blank" rel="noopener">portfolio de Mr. Panda</a>, d’Andrew Woan. Dessins et code sont originaux, avec Three.js et la police Atkinson Hyperlegible.</p><p class="signe">Jeu fait avec le <svg viewBox="0 0 24 24" role="img" aria-label="cœur"><path d="M12 21C4 15 2 10.500 3.500 7 5 3.500 9.500 3.500 12 7c2.500-3.500 7-3.500 8.500 0C22 10.500 20 15 12 21z" fill="#E5446D" stroke="#B3224F" stroke-width="1.800"/></svg> par Arnaud G. et Claude, évidemment.</p><p><button data-a="zero">Tout décocher et recommencer</button></p></div>
   <footer><button class="go" data-a="fermer">Retour à la piste</button></footer></article>`;
 }
 
@@ -511,8 +569,8 @@ function vestiaire() {
 
   const famille = bebesNes();
   carte.innerHTML=`<article class="${premiereFois?'':'fixe'}" style="--pc:#F7C3D0"><header><small><span>Vestiaire</span><span class="nb bourse">${ICONE_FLOCON}${soldeFlocons()}</span></small><h2>Habiller la chouette</h2><p id="mot" role="status">Les flocons se méritent. Un geste coché en rapporte 5, une étape bouclée ${PRIME_ETAPE}.</p></header>
-  <div class="corps">${rayon('b')}${rayon('e')}${rayon('s')}${estFait('0d0')?`<h3>Glisse</h3><p><button data-a="glisse">${etat.ski?'Prendre la luge':'Prendre les skis'}</button></p>`:''}
-  <h3>Ta famille</h3>${famille.length?`<div class="rayon">${famille.map(i=>`<button class="tuile" data-nom="${i}">${dessin('bebe'+(i<0?2:i%5))}<b>${echapperHtml(prenomDuBebe(i)||'Sans prénom')}</b><span>${i<0?'Échauffement':i<13?'Étape '+(i+1):'Bonus'}</span></button>`).join('')}</div>`:'<p>Personne pour l’instant. L’échauffement de l’étape 1 prend deux minutes, et un œuf attend.</p>'}</div>
+  <div class="corps">${rayon('b')}${rayon('e')}${rayon('s')}${aGagne('luge')?`<h3>Glisse</h3><p><button data-a="glisse">${etat.ski?'Prendre la luge':'Prendre les skis'}</button></p>`:''}
+  <h3>Ta famille</h3>${famille.length?`<div class="rayon">${famille.map(i=>`<button class="tuile" data-nom="${i}">${dessin('bebe'+(i<0?2:i%5))}<b>${echapperHtml(prenomDuBebe(i)||'Sans prénom')}</b><span>${i<0?'Échauffement':nomEtape(i)}</span></button>`).join('')}</div>`:'<p>Personne pour l’instant. L’échauffement prend deux minutes, et un œuf attend.</p>'}</div>
   <footer><button class="go" data-a="fermer">Retour à la piste</button></footer></article>`;
   carte.querySelector('.corps').scrollTop = defilement;
 }
@@ -546,7 +604,7 @@ function choisir(categorie, id) {
 
   etat.h[categorie] = id;
   // Des bâtons neufs, mais la chouette est en luge : elle remet ses skis pour les montrer
-  if (categorie === 's' && estFait('0d0') && !etat.ski) {
+  if (categorie === 's' && aGagne('luge') && !etat.ski) {
     etat.ski = 1;
     message = 'Elle remet ses skis, pour qu’on voie les bâtons.';
   }
@@ -562,7 +620,7 @@ function liste() {
   const carte = $('carte');
   carte.hidden = false;
   carte.className = 'on';
-  carte.innerHTML=`<article style="--pc:#BFE3F3"><header><small><span>La piste</span></small><h2>Toutes les étapes</h2></header><div class="corps etapes">${ETAPES.map((e,i)=>`<button data-va="${i}">${cubeEtape(etapeBouclee(i)?CHAPITRES[chapitreDe(i)][1]:nbGestesFaits(i)?CHAPITRES[chapitreDe(i)][2]:'#fff',i<13?i+1:'+')}<b>${e.t}</b><span>${etapeBouclee(i)?'Bouclée':nbGestesFaits(i)?`${nbGestesFaits(i)} / ${e.d.length}`:'≈ '+DUREES[i]}</span></button>`).join('')}</div><footer><button class="go" data-a="fermer">Retour à la piste</button></footer></article>`;
+  carte.innerHTML=`<article style="--pc:#BFE3F3"><header><small><span>La piste</span></small><h2>Toutes les étapes</h2></header><div class="corps etapes">${ETAPES.map((e,i)=>`<button data-va="${i}">${cubeEtape(etapeBouclee(i)?CHAPITRES[chapitreDe(i)][1]:nbGestesFaits(i)?CHAPITRES[chapitreDe(i)][2]:'#fff',numero(i))}<b>${e.t}</b><span>${etapeBouclee(i)?'Bouclée':nbGestesFaits(i)?`${nbGestesFaits(i)} / ${e.d.length}`:'≈ '+e.u}</span></button>`).join('')}</div><footer><button class="go" data-a="fermer">Retour à la piste</button></footer></article>`;
 }
 
 // Le berceau : une fenêtre pour choisir le prénom de chaque bébé
@@ -718,31 +776,31 @@ function bravo(texte, duree = 2200) {
   minuteurBravo = setTimeout(() => bandeau.hidden = true, duree);
 }
 
-// Le cœur des règles : ce qui se passe quand on coche ou décoche une case.
-// Dans l'ordre : l'échauffement fait éclore l'œuf ; un geste à équipement
-// demande confirmation ; une étape bouclée demande un serment ; trois
-// cases en quelques secondes font tiquer la chouette ; sinon, on encaisse.
-$('carte').addEventListener('change', ev => {
-  const k = ev.target.dataset.k;  // l'identifiant du geste, ex. '4d1'
-  if (!k) return;
-  const i = parseInt(k);          // le numéro de l'étape : parseInt('4d1') donne 4
-  const bulle = $('hibou');
-  if (bulle && !questionEnCours) bulle.hidden = true;
+// Le cœur des règles : ce qui se passe quand un geste est fait ou défait.
+// Dans l'ordre : l'échauffement fait éclore l'œuf ; une étape bouclée
+// demande un serment, et donne sa récompense ; trois gestes en quelques
+// secondes font tiquer la chouette ; sinon, on encaisse.
 
-  // Pendant une question, les cases sont bloquées : on annule le clic
-  if (questionEnCours) { ev.target.checked = !ev.target.checked; return; }
+// Remet la carte à jour. Une étape est redessinée ; dans une zone secrète,
+// on corrige seulement la case, pour ne pas perdre le défilement.
+function rafraichir(i, k) {
+  if (carteOuverte !== i) return;
+  if (!estSecrete(i)) return renduEtape(i, 1);
+  const caseHtml = $('c' + k);
+  if (!caseHtml) return;
+  caseHtml.checked = !!etat.c[k];
+  const lien = caseHtml.closest('label').nextElementSibling;
+  if (etat.c[k] && lien && lien.matches('.faire')) lien.remove();
+}
 
-  // Case décochée
-  if (!ev.target.checked) {
-    blip(330, .09);
-    if (k === ECHAUFFEMENT) {
-      ev.target.closest('.echauf').firstElementChild.outerHTML = dessin('oeuf');
-      $('ech').textContent = 'Le bébé est retourné dans son œuf.';
-    }
-    return decocher([k], i);
-  }
+function defaire(k) {
+  blip(330, .09);
+  decocher([k], parseInt(k));
+  rafraichir(parseInt(k), k);
+}
 
-  // Case cochée
+function faire(k) {
+  const i = parseInt(k);  // le numéro de l'étape : parseInt('4d1') donne 4
   etat.c[k] = 1;
   blip(660, .09);
   const maintenant = performance.now();
@@ -750,7 +808,7 @@ $('carte').addEventListener('change', ev => {
   cochesRecentes.push({ k, t: maintenant });
 
   // Valider le geste : donner les flocons (une seule fois par geste),
-  // retirer le bouton « Le faire maintenant », honorer le rendez-vous.
+  // et honorer le rendez-vous.
   const valider = () => {
     let gagnes = 0;
     if (etat.c[k] && !etat.o['g' + k]) {
@@ -758,83 +816,75 @@ $('carte').addEventListener('change', ev => {
       etat.f += gagnes = floconsDuGeste(k);
     }
     if (etat.lien && etat.lien.k === k) delete etat.lien;
-    const lien = ev.target.closest('label').nextElementSibling;
-    if (lien && lien.matches('.faire')) lien.remove();
     if (etat.rdv && etat.rdv.k === k) {
       delete etat.rdv;
       bravo('Rendez-vous tenu ! +' + (gagnes || 5) + ' flocons');
     } else if (gagnes) bravo(`+${gagnes} flocons`, 1300);
-    sauvegarder(); majPiste(); pancarte(i); equiper();
+    sauvegarder(); majPiste(); pancarte(i); equiper(); rafraichir(i, k);
   };
 
   // L'échauffement : l'œuf éclot, et on propose un prénom
   if (k === ECHAUFFEMENT) {
     valider();
-    const bloc = ev.target.closest('.echauf');
-    bloc.firstElementChild.outerHTML = dessin('bebe2');
-    $('ech').textContent = 'L’œuf a éclos.';
-    etat.o.ech = 1;
-    sauvegarder();
-    bravo('L’œuf a éclos ! +5 flocons');
+    bravo('Il est né ! +5 flocons');
     [523, 784, 1047].forEach((f, q) => blip(f, .14, q * .08));
     if (!prenomDuBebe(-1)) setTimeout(() => etat.c[ECHAUFFEMENT] && nommer(-1), 1700);
     return;
   }
 
   // L'étape vient d'être bouclée ? La chouette demande un serment, une fois.
-  // Si oui : prime de 20 flocons (une seule fois), un bébé, une fête.
-  // Si non : la case se décoche.
-  const boucler = () => {
-    if (!etapeBouclee(i) || etat.o['e' + i]) return valider();
-    demander(`Avant de boucler l’étape, regarde-moi dans les yeux. ${CHOUETTE[i][1]}`, 'Oui, juré', 'Euh… non', () => {
-      etat.o['e' + i] = 1;
-      delete etat.j[i];  // la promesse est tenue
-      const prime = !etat.o['f' + i];
-      if (prime) { etat.o['f' + i] = 1; etat.f += PRIME_ETAPE; }
-      valider();
-      sautees = 0;
-      bravo((i < 13 ? `Étape ${i+1} bouclée !` : 'Bonus bouclé !') + (prime ? ` +${PRIME_ETAPE} flocons` : ''));
-      if (!prenomDuBebe(i)) setTimeout(() => etapeBouclee(i) && nommer(i), 2300);
-      [523, 659, 784, 1047].forEach((f, q) => blip(f, .16, q * .09));
-      fete(i);
-    }, enSilence => {
-      decocher([k], i);
-      if (!enSilence) dire('Merci de ta franchise. La case t’attend, et moi aussi.');
-    });
-  };
-
-  // Un geste qui fait gagner un équipement (luge, masque, cape) : on vérifie
-  const lot = LOTS[k];
-  if (lot && !etat.o[k]) return demander(lot.q, 'Oui, promis', 'Pas encore', () => {
-    etat.o[k] = 1;
-    cochesRecentes = [];
+  // Si oui : prime de 20 flocons (une seule fois), récompense, bébé, fête.
+  // Si non : le geste se décoche.
+  if (etapeBouclee(i) && !etat.o['e' + i]) return demander(`Regarde-moi dans les yeux. ${ETAPES[i].c[1]}`, 'Oui, juré', 'Euh… non', () => {
+    etat.o['e' + i] = 1;
+    delete etat.j[i];  // la promesse est tenue
+    const prime = !etat.o['f' + i], lot = ETAPES[i].r;
+    if (prime) { etat.o['f' + i] = 1; etat.f += PRIME_ETAPE; }
+    const nouveau = lot && !aGagne(lot[0]);
+    if (lot) etat.l[lot[0]] = 1;
     valider();
-    bravo(lot.t);
-    [392, 523, 659, 784].forEach((f, q) => blip(f, .18, q * .1));
+    sautees = 0;
+    cochesRecentes = [];
+    bravo(nouveau ? lot[1] : `${nomEtape(i)} bouclée !` + (prime ? ` +${PRIME_ETAPE} flocons` : ''), nouveau ? 3600 : 2200);
+    if (!prenomDuBebe(i)) setTimeout(() => etapeBouclee(i) && nommer(i), nouveau ? 3700 : 2300);
+    [523, 659, 784, 1047].forEach((f, q) => blip(f, .16, q * .09));
     fete(i);
-    boucler();
   }, enSilence => {
     decocher([k], i);
-    if (!enSilence) dire(`Fais-le, puis reviens : il y a ${lot.n} à gagner.`);
+    if (enSilence) return;
+    rafraichir(i, k);
+    dire('Merci de ta franchise. Fais-le, puis reviens me voir.');
   });
 
-  if (etapeBouclee(i) && !etat.o['e' + i]) return boucler();
-
-  // Trois cases en moins de 6 secondes : soupçon (une fois par étape)
+  // Trois gestes en moins de 6 secondes : soupçon (une fois par étape)
   if (cochesRecentes.length > 2 && !etat.o['s' + i]) {
-    const suspectes = cochesRecentes.map(s => s.k);
-    return demander('Trois cases en quelques secondes. Soit tu vas très vite, soit tu me racontes des salades.', 'C’était déjà fait', 'Bon, j’avoue', () => {
+    const suspects = cochesRecentes.map(s => s.k);
+    return demander('Trois gestes en quelques secondes. Soit tu vas très vite, soit tu me racontes des salades.', 'C’était déjà fait', 'Bon, j’avoue', () => {
       etat.o['s' + i] = 1;
+      cochesRecentes = [];
       valider();
       dire('Alors chapeau. Je n’ai rien dit.');
     }, enSilence => {
       cochesRecentes = [];
-      decocher(suspectes, i);
-      if (!enSilence) dire('Personne ne regarde. Sauf moi. On reprend, une case à la fois ?');
+      decocher(suspects, i);
+      if (enSilence) return;
+      rafraichir(i, k);
+      dire('Personne ne regarde. Sauf moi. On reprend, un geste à la fois ?');
     });
   }
 
   valider();
+}
+
+// Les cases des zones secrètes
+$('carte').addEventListener('change', ev => {
+  const k = ev.target.dataset.k;
+  if (!k) return;
+  // Pendant une question, les cases sont bloquées : on annule le clic
+  if (questionEnCours) { ev.target.checked = !ev.target.checked; return; }
+  const bulle = $('hibou');
+  if (bulle) bulle.hidden = true;
+  ev.target.checked ? faire(k) : defaire(k);
 });
 
 // Bouton « Halte suivante » : la chouette repart. Si l'étape n'a pas été
@@ -843,16 +893,18 @@ $('carte').addEventListener('change', ev => {
 function partir() {
   const i = carteOuverte;
   const repartir = () => { fermer(); avanceSeule = true; bloque = false; };
-  if (i < 0 || i >= NB_ETAPES || nbGestesFaits(i) || etat.o['p' + i]) return repartir();
+  if (i < 0 || i >= NB_ETAPES || etapeBouclee(i) || etat.o['p' + i]) return repartir();
 
-  const facultative = i > 11;  // les dernières étapes : on peut passer sans promettre
-  demander(CHOUETTE[i][0], 'Je m’y mets', facultative ? 'Je passe' : 'Plus tard, promis',
-    () => dire('Voilà. Commence par la première case, elle est souvent la plus utile.'),
+  const facultative = estSecrete(i);  // au niveau secret, on peut passer sans promettre
+  if (facultative && nbGestesFaits(i)) return repartir();
+  const k = gesteCourant(i);
+  demander(nbGestesFaits(i) ? 'Tu as bien commencé. On finit une autre fois ?' : ETAPES[i].c[0], 'Je m’y mets', facultative ? 'Je passe' : 'Plus tard, promis',
+    () => dire('Voilà. Un geste, et on en reparle.'),
     enSilence => {
       if (!facultative) { etat.j[i] = 1; etat.o['p' + i] = 1; pancarte(i); sauvegarder(); }
       if (enSilence) return;
       // Première promesse sans rendez-vous : la chouette propose une date
-      if (!facultative && !(etat.rdv && etat.rdv.t > Date.now()) && !etat.o.sansdate) return proposer(i ? i + 'd0' : etat.c[ECHAUFFEMENT] ? '0d0' : ECHAUFFEMENT, repartir);
+      if (!facultative && !(etat.rdv && etat.rdv.t > Date.now()) && !etat.o.sansdate) return proposer(k, repartir);
       if (!facultative) bravo('Promesse notée.');
       repartir();
     });
@@ -869,9 +921,7 @@ function retourLien() {
   if (carteOuverte !== i || Date.now() - lien.t < 6000) return;
   delete etat.lien;
   sauvegarder();
-  const cocher = () => { const caseHtml = $('c' + lien.k); if (caseHtml && !caseHtml.checked) caseHtml.click(); };
-  if (LOTS[lien.k] && !etat.o[lien.k]) return cocher();  // la question du lot suffit
-  demander(`Te revoilà ! Alors, ${LIENS[lien.k][0]}, c’est fait ?`, 'Oui, c’est fait', 'Pas encore', cocher, enSilence => {
+  demander(`Te revoilà ! Alors, ${LIENS[lien.k][0]}, c’est fait ?`, 'Oui, c’est fait', 'Pas encore', () => faire(lien.k), enSilence => {
     if (!enSilence) dire('Pas grave. Le lien est toujours là, et moi aussi.');
   });
 }
@@ -985,7 +1035,7 @@ function blocRdv(change) {
   // Nouveau tirage s'il n'y en a pas, ou si un des gestes proposés a été fait entre-temps
   if (!choixRdv || !choixRdv.K.length || choixRdv.K.some(k => etat.c[k])) choixRdv = nouveauChoixRdv();
   if (!choixRdv.K.length) return '';  // tout est fait : rien à proposer
-  return `<div class="rdv"><h3>Un seul geste, pas treize</h3><p>Choisis-en un, et dis-moi quand. Le reste attendra.</p><div class="choix col" role="group" aria-label="Quel geste">${choixRdv.K.map(k=>`<button data-rk="${k}" aria-pressed="${k===choixRdv.k}">${texteCourt(k)}</button>`).join('')}</div><div class="choix" role="group" aria-label="Quand">${choixRdv.C.map(t=>`<button data-rt="${t}" aria-pressed="${t===choixRdv.t}">${majuscule(quand(t))}</button>`).join('')}</div><button class="go" data-rdv="prendre">Mettre dans mon agenda</button><p class="petit">Télécharge un fichier .ics à ouvrir avec ton agenda. Rien n’est envoyé nulle part.</p></div>`;
+  return `<div class="rdv"><h3>Un seul geste, pas dix</h3><p>Choisis-en un, et dis-moi quand. Le reste attendra.</p><div class="choix col" role="group" aria-label="Quel geste">${choixRdv.K.map(k=>`<button data-rk="${k}" aria-pressed="${k===choixRdv.k}">${texteCourt(k)}</button>`).join('')}</div><div class="choix" role="group" aria-label="Quand">${choixRdv.C.map(t=>`<button data-rt="${t}" aria-pressed="${t===choixRdv.t}">${majuscule(quand(t))}</button>`).join('')}</div><button class="go" data-rdv="prendre">Mettre dans mon agenda</button><p class="petit">Télécharge un fichier .ics à ouvrir avec ton agenda. Rien n’est envoyé nulle part.</p></div>`;
 }
 
 // Un clic dans le bloc rendez-vous : choisir un geste (data-rk), un
@@ -1054,11 +1104,20 @@ $('carte').addEventListener('click', ev => {
   const bebe = ev.target.closest('[data-nom]');
   if (bebe) return nommer(+bebe.dataset.nom);
 
+  const geste = ev.target.closest('[data-fait],[data-defaire]');
+  if (geste) {
+    if (questionEnCours) return;
+    return geste.dataset.fait ? faire(geste.dataset.fait) : defaire(geste.dataset.defaire);
+  }
+
   const bouton = ev.target.closest('[data-a]');
   if (!bouton) return;
   const action = bouton.dataset.a;
   if (action === 'fermer') fermer();
-  if (action === 'suite') partir();
+  if (action === 'suite' || action === 'plustard') partir();
+  if (action === 'passer') { etat.o.echp = 1; sauvegarder(); renduEtape(0, 1); }
+  if (action === 'chalet') aller(NB_ETAPES);
+  if (action === 'secret') ouvrirSecret();
   if (action === 'infos') infos();
   if (action === 'glisse') { chausser(); vestiaire(); }
   if (action === 'zero') {
@@ -1068,11 +1127,22 @@ $('carte').addEventListener('click', ev => {
       return;
     }
     confirmeZero = 0;
-    etat = partieVierge();
+    etat = Object.assign(partieVierge(), { secret: etat.secret });  // le niveau secret reste ouvert
     equiper(); sauvegarder(); majPiste(); fermer(); aller(-1);
     for (let i = 0; i < NB_ETAPES; i++) pancarte(i);
   }
 });
+
+// Ouvre le niveau secret : la piste s'allonge, donc on recharge la page,
+// puis on arrive directement à l'entrée de la grotte.
+function ouvrirSecret() {
+  if (secretOuvert) return aller(NB_PRINCIPALES);
+  etat.secret = 1;
+  etat.h.b = 'nerd';  // le bonnet, offert
+  sauvegarder();
+  try { sessionStorage.setItem('entree', 1); } catch (e) {}
+  location.reload();
+}
 
 // La barre du bas : un cube ou une flèche mène à une étape, le bouton du milieu ouvre la liste
 $('piste').addEventListener('click', ev => {
@@ -1098,26 +1168,26 @@ if (Object.values(etat.c).some(Boolean) || Object.keys(etat.vu).length) {
   const famille = bebesNes();
   const nbGestes = Object.values(etat.c).filter(Boolean).length;
   const joursAbsent = etat.la ? Math.floor((Date.now() - etat.la) / 864e5) : 0;
-  const treizeEtapes = [...ETAPES.keys()].slice(0, 13);  // le bonus ne compte pas
-  const enCours = treizeEtapes.find(i => nbGestesFaits(i) && !etapeBouclee(i));
-  const promise = treizeEtapes.find(i => etat.j[i] && !etapeBouclee(i));
+  const principales = [...ETAPES.keys()].slice(0, NB_PRINCIPALES);  // le niveau secret ne compte pas
+  const enCours = principales.find(i => nbGestesFaits(i) && !etapeBouclee(i));
+  const promise = principales.find(i => etat.j[i] && !etapeBouclee(i));
   const rdv = etat.rdv && !etat.c[etat.rdv.k] ? etat.rdv : null;
   // ?? veut dire « sinon, si c'est vide » : on prend la première valeur qui existe
-  etapeReprise = rdv ? parseInt(rdv.k) : etat.lien && !etat.c[etat.lien.k] ? parseInt(etat.lien.k) : enCours ?? promise ?? treizeEtapes.find(i => !etapeBouclee(i)) ?? -1;
+  etapeReprise = rdv ? parseInt(rdv.k) : etat.lien && !etat.c[etat.lien.k] ? parseInt(etat.lien.k) : enCours ?? promise ?? principales.find(i => !etapeBouclee(i)) ?? -1;
 
   const prenoms = famille.map(prenomDuBebe).filter(Boolean);
   const qui = prenoms.length ? prenoms.slice(-2).join(' et ') : '';  // les deux derniers prénoms
   const absence = joursAbsent < 1 ? '' : joursAbsent < 2 ? 'Ça faisait un jour.' : joursAbsent < 30 ? `Ça faisait ${joursAbsent} jours.` : `${joursAbsent} jours sans nouvelles. J’ai compté.`;
   const attente = famille.length ? (qui ? `${echapperHtml(qui)} ${prenoms.length>1?'t’attendaient':'t’attendait'} dans la luge.` : `${famille.length>1?'Les petits t’attendaient':'Ton bébé t’attendait'} dans la luge.`) : 'La luge est encore vide, et l’œuf commence à avoir froid.';
-  const prochainGeste = etapeReprise < 0 ? '' : rdv ? texteCourt(rdv.k) : ETAPES[etapeReprise].d.find((_, k) => !etat.c[etapeReprise + 'd' + k]);
+  const prochainGeste = etapeReprise < 0 ? '' : rdv ? texteCourt(rdv.k) : texteCourt(gesteCourant(etapeReprise));
 
   const boite = $('accueil').firstElementChild;
   boite.classList.add('retour');
   // L'écran de retour : la famille, le bilan, l'étape à reprendre, les boutons, et le lien vers le PDF (repris tel quel)
   boite.innerHTML=`<h1>Te revoilà !</h1><p class="sous">${absence} ${attente}</p>${famille.length?`<div class="nichee">${famille.map(i=>`<span>${dessin('bebe'+(i<0?2:i%5))}<b>${echapperHtml(prenomDuBebe(i)||'à nommer')}</b></span>`).join('')}</div>`:''}
   <p>${pluriel(famille.length,'bébé')} à bord, ${pluriel(nbGestes,'geste')} fait${nbGestes>1?'s':''}, ${pluriel(soldeFlocons(),'flocon')} à dépenser.</p>
-  ${etapeReprise<0?`<div class="reprise"><small>Tout est bouclé</small><h2>Il ne reste que la routine</h2><p>Huit gestes par trimestre, au bout de la piste. Le reste du temps, profite de la neige.</p></div>`:`<div class="reprise" style="--pc:${CHAPITRES[chapitreDe(etapeReprise)][2]}"><small>${rdv?(rdv.t>Date.now()?`Rendez-vous ${quand(rdv.t)}`:`On avait rendez-vous ${JOURS[new Date(rdv.t).getDay()]}`):enCours===etapeReprise?'Tu en étais là':promise===etapeReprise?'Tu m’avais promis':'La suite'} · étape ${etapeReprise+1} sur 13 · ≈ ${DUREES[etapeReprise]}</small><h2>${ETAPES[etapeReprise].t}</h2><p>${rdv?'Le geste choisi':nbGestesFaits(etapeReprise)?'Prochain geste':'Premier geste'} : ${prochainGeste}</p></div>`}
-  <div class="bas">${etapeReprise<0?'<button class="go" id="jouer">Chausser les skis</button>':`<button class="go" id="reprendre">Reprendre l’étape ${etapeReprise+1}</button><button id="jouer">Juste skier</button>`}</div>
+  ${etapeReprise<0?`<div class="reprise"><small>Tout est bouclé</small><h2>Il ne reste que la routine</h2><p>Huit gestes par trimestre, au bout de la piste. Le reste du temps, profite de la neige.</p></div>`:`<div class="reprise" style="--pc:${CHAPITRES[chapitreDe(etapeReprise)][2]}"><small>${rdv?(rdv.t>Date.now()?`Rendez-vous ${quand(rdv.t)}`:`On avait rendez-vous ${JOURS[new Date(rdv.t).getDay()]}`):enCours===etapeReprise?'Tu en étais là':promise===etapeReprise?'Tu m’avais promis':'La suite'} · ${estSecrete(etapeReprise)?nomEtape(etapeReprise):`étape ${etapeReprise+1} sur ${NB_PRINCIPALES}`} · ≈ ${ETAPES[etapeReprise].u}</small><h2>${ETAPES[etapeReprise].t}</h2><p>${rdv?'Le geste choisi':nbGestesFaits(etapeReprise)?'Prochain geste':'Premier geste'} : ${prochainGeste}</p></div>`}
+  <div class="bas">${etapeReprise<0?'<button class="go" id="jouer">Chausser les skis</button>':`<button class="go" id="reprendre">Reprendre</button><button id="jouer">Juste skier</button>`}</div>
   ${boite.querySelector('.pdf').outerHTML}`;
   if (etapeReprise >= 0) $('reprendre').onclick = () => { $('jouer').onclick(); aller(etapeReprise); setTimeout(retourLien, 1200); };
 }
@@ -1448,12 +1518,30 @@ addEventListener('keydown', e => {
     touches.s = 1;
     e.preventDefault();
   }
-  else if (k === 'l' && estFait('0d0')) {
+  else if (k === 'l' && aGagne('luge')) {
     chausser();
     if (carteOuverte === 98) vestiaire();
   }
+  else if (k === 't') boire();
   else if (k === 'escape') fermer();
+  // Le raccourci caché : taper « nerd »
+  tapees = (tapees + k).slice(-4);
+  if (tapees === 'nerd' && !secretOuvert) { bravo('Ah. Quelqu’un a lu le code source.', 1800); setTimeout(ouvrirSecret, 1500); }
 });
+let tapees = '';
+
+// Le thermos : une gorgée (touche T, ou le bouton), et la chouette file
+// pendant 3 secondes. Puis il faut 9 secondes pour le remplir.
+let elan = 0, recharge = 0;
+function boire() {
+  if (!aGagne('thermos') || recharge > 0) return;
+  elan = 3;
+  recharge = 12;
+  bloque = false;
+  [330, 440, 587].forEach((f, i) => blip(f, .1, i * .06));
+  $('bT').disabled = true;
+}
+$('bT').onclick = () => { boire(); $('jeu').focus(); };
 
 addEventListener('keyup', e => {
   const k = e.key.toLowerCase();
@@ -1826,8 +1914,9 @@ function poser(n, x, z, e = 1, o = {}) {
   }
 
   // La tranche du sol, côté joueur : une couleur par chapitre
-  const frontieres = [-26, xEtape(3) - ECART_ETAPES / 2, xEtape(6) - ECART_ETAPES / 2, xEtape(10) - ECART_ETAPES / 2, xEtape(13) - ECART_ETAPES / 2, LONGUEUR_TOUR - 16, LONGUEUR_TOUR + 34];
-  for (let c = 0; c < 6; c++) {
+  const tranches = CHAPITRES.filter(c => c[3] < NB_ETAPES);
+  const frontieres = [...tranches.map(c => c[3] ? xEtape(c[3]) - ECART_ETAPES / 2 : -26), LONGUEUR_TOUR - 16, LONGUEUR_TOUR + 34];
+  for (let c = 0; c < frontieres.length - 1; c++) {
     const P = [], U = [], I = [];
     let i = 0;
     for (let x = frontieres[c]; x <= frontieres[c + 1] + .001; x += .25, i++) {
@@ -1841,7 +1930,7 @@ function poser(n, x, z, e = 1, o = {}) {
     g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
     g.setIndex(I);
     g.computeVertexNormals();
-    const couleur = new THREE.Color(CHAPITRES[c % 5][1]).lerp(new THREE.Color('#fff'), .18).getStyle();  // la couleur du chapitre, un peu éclaircie
+    const couleur = new THREE.Color(tranches[c % tranches.length][1]).lerp(new THREE.Color('#fff'), .18).getStyle();  // la couleur du chapitre, un peu éclaircie
     S.add(new THREE.Mesh(g, mat({ map: seyes(couleur, '#ffffff30', '#ffffff55') })));
   }
 }
@@ -1861,7 +1950,10 @@ S.add(mur);
 // Les huit paysages : la forêt au matin, la ville grise, le village doré,
 // les sommets au crépuscule, la nuit au refuge... BORD donne la position
 // où chacun commence.
-const BORD = [xEtape(1) - ECART_ETAPES / 2, xEtape(3) - ECART_ETAPES / 2 - 4, xEtape(6) - ECART_ETAPES / 2, xEtape(8) - ECART_ETAPES / 2, xEtape(10) - ECART_ETAPES / 2, xEtape(11) - ECART_ETAPES / 2, xEtape(13) - ECART_ETAPES / 2, LONGUEUR_TOUR - 18];
+// Sans le niveau secret, la grotte et les sommets n'existent pas : trois
+// bords tombent au même endroit, et on passe du marché au refuge.
+const avant = i => xEtape(i) - ECART_ETAPES / 2;
+const BORD = [avant(1), avant(3) - 4, avant(6), avant(8), ...(secretOuvert ? [avant(10), avant(12), avant(16)] : [avant(10), avant(10), avant(10)]), LONGUEUR_TOUR - 18];
 const rang = x => BORD.filter(b => x >= b).length;  // combien de bords on a déjà passés
 const lieu = x => rang(x) % 8;                       // le paysage à la position x
 // Couleur du ciel et de la lumière dans chaque paysage (on passe de l'une à l'autre en fondu)
@@ -1900,7 +1992,7 @@ for (let x = -14, i = 0; x < LONGUEUR_TOUR - 22; i++) {
   x += l === 5 ? 7 : l > 5 ? 3.1 : l === 4 ? 4 : l === 2 ? 6.5 : 7.5;  // espacement selon le paysage
 }
 // Des aurores boréales, à moitié transparentes, vers la fin
-for (const x of [xEtape(13) - 6, xEtape(13) + 7, X_ARRIVEE - 5, X_ARRIVEE + 9]) {
+for (const x of [...(secretOuvert ? [xEtape(16) - 6, xEtape(16) + 7] : []), X_ARRIVEE - 5, X_ARRIVEE + 9]) {
   const m = plan('aurore', 1.25);
   m.material = m.material.clone();
   m.material.transparent = true;
@@ -1922,7 +2014,7 @@ for (const x of [xEtape(13) - 6, xEtape(13) + 7, X_ARRIVEE - 5, X_ARRIVEE + 9]) 
   for (let x = -18; x < LONGUEUR_TOUR - 21; n++) {
     const l = lieu(x);
     const i = Math.round((x - X_DEPART) / ECART_ETAPES);  // l'étape la plus proche
-    const devantUnPanneau = i >= 0 && Math.abs(x - xEtape(i) - .6) < 4.4 || Math.abs(x - X_GEANTS - 2) < 3.4;
+    const devantUnPanneau = i >= 0 && Math.abs(x - xEtape(i) - .6) < 4.4 || Math.abs(x - X_GEANTS - 2) < 3.4 || Math.abs(x - X_PANNEAU) < 2.6;
     const enVille = l === 3 || l === 4;  // au village et au marché, les objets alternent dans l'ordre
     const z = enVille ? alea(-4.6, -3) : alea(-4.9, -1.9);
     const objet = SEME[l][enVille ? n % 5 : Math.floor(alea(0, 4.99))];
@@ -1960,7 +2052,8 @@ for (const x of [xEtape(13) - 6, xEtape(13) + 7, X_ARRIVEE - 5, X_ARRIVEE + 9]) 
   poser('renard', 14.5, -1.4, .72); poser('renne', xEtape(1) - 8, -1.5, .85); poser('peche', xEtape(1) + 8.5, -2.9, 1.0); poser('peche', xEtape(2) + 7, -3.2, .85); poser('renard', xEtape(2) - 8, -1.4, .7);
   poser('affiche1', xEtape(3) + 9, -2.6, 1.05); poser('affiche2', xEtape(4) + 9.5, -2.6, 1.05); poser('affiche1', xEtape(5) - 8, -3, .95);
   poser('eglise', xEtape(7) + 9, -4.3, 1.15); poser('lampions', xEtape(6) + 8.5, -1.6, 1.0); poser('lampions', xEtape(8) + 8.5, -1.5, 1.0); poser('lampions', xEtape(8) - 8.5, -1.5, 1.0); poser('noel', xEtape(9) - 10, -2.9, 1.0); poser('neige', xEtape(9) - 6.6, -1.5, .95); poser('noel', xEtape(9) + 8, -3.1, .8);
-  poser('renne', xEtape(11) + 9, -1.6, .8); poser('chalet', xEtape(12) + 9.5, -3.2, .8); poser('renard', X_ARRIVEE - 7, -1.4, .7);
+  if (secretOuvert) { poser('renne', xEtape(13) + 9, -1.6, .8); poser('chalet', xEtape(14) + 9.5, -3.2, .8); }
+  poser('renard', X_ARRIVEE - 7, -1.4, .7);
 }
 
 // Les grandes roues du marché (un pied fixe et une roue qui tourne) et le petit train
@@ -1995,8 +2088,7 @@ for (let x = 8; x < LONGUEUR_TOUR - 8; x += 17) { const m = plan('cabine', .72);
 
 // Les haltes : à chaque étape, un grand dessin (s1, s2...) et une pancarte
 // qui affiche l'avancement (« 2 / 5 », « bouclée ! »).
-const TAILLE = [1, .98, .92, .92, .95, .88, .9, .82, .92, .92, .95, .88, .95, .95];  // échelle du dessin de chaque étape
-const EXTRA = { 1: ['cle', .8], 2: ['loupe', .85], 4: ['box', .75] };                // un petit objet en plus à certaines étapes
+const TAILLE = { s1: 1, s2: .98, s3: .92, s4: .92, s5: .95, s6: .88, s7: .9, s8: .82, s10: .92, s11: .95, s12: .88 };  // échelle de chaque dessin (.95 sinon)
 const haltes = [], drapeaux = [];
 
 // Dessine (dans ART) la pancarte de l'étape i, selon son avancement
@@ -2004,7 +2096,7 @@ function pancarteDessin(i) {
   const e = ETAPES[i], ok = etapeBouclee(i), w = 270;
   // Les deux lignes de texte : [texte, x, y, taille, police, couleur, alignement]
   const t = [
-    [i < 13 ? 'Étape ' + (i + 1) : 'Bonus', 135, 46, 30, 'M', '#33162B', 'center'],
+    [nomEtape(i), 135, 46, 30, 'M', '#33162B', 'center'],
     [ok ? 'bouclée !' : !nbGestesFaits(i) && etat.j[i] ? 'promis…' : nbGestesFaits(i) + ' / ' + e.d.length, 135, 82, 26, 'N', ok ? '#0B5A53' : '#33162B', 'center'],
   ];
   // Un poteau et une flèche, colorée quand l'étape est bouclée
@@ -2012,9 +2104,10 @@ function pancarteDessin(i) {
 }
 for (let i = 0; i < NB_ETAPES; i++) {
   const x = xEtape(i);
-  const q = poser('s' + (i + 1), x + 1.6, -1.15, TAILLE[i], { s: 7.5, raide: 62 });
+  const { a, x: extra } = ETAPES[i], taille = TAILLE[a] || .95;  // le dessin, et le petit objet en plus
+  const q = poser(a, x + 1.6, -1.15, taille, { s: 7.5, raide: 62 });
   haltes[i] = q;
-  if (EXTRA[i]) poser(EXTRA[i][0], x + 1.6 + cache['s' + (i + 1)].w * TAILLE[i] / 2 + .75, -.95, EXTRA[i][1], { s: 8.5 });
+  if (extra) poser(extra[0], x + 1.6 + cache[a].w * taille / 2 + .75, -.95, extra[1], { s: 8.5 });
   pancarteDessin(i);
   const p = poser('pan' + i, x - 2.9, -.95, .86, { s: 9 });
   drapeaux[i] = p;
@@ -2035,10 +2128,14 @@ pancarte = i => {
 };
 
 // Les grands panneaux de début de chapitre, avec le nom du paysage
-[[0, 'Protéger'], [3, 'Nettoyer'], [6, 'Ranger'], [10, 'Faire durer'], [13, 'En bonus']].forEach(([i, nom], c) => {
-  ART['ch' + c] = { w: 430, h: 300, t: [[nom.toUpperCase(), 215, 68, nom.length > 9 ? 46 : 52, 'M', '#33162B', 'center'], [LIEUX[lieu(xEtape(i))], 215, 103, 26, 'N', '#33162B', 'center']], s: `<g stroke="#D9305F" stroke-width="5" stroke-linejoin="round"><path d="M60 110h24v184H60zM346 110h24v184h-24z" fill="#F5AE82"/><rect x="10" y="14" width="410" height="106" rx="14" fill="${CHAPITRES[c][1]}"/></g>` };
+CHAPITRES.forEach(([nom, , , i], c) => {
+  if (i >= NB_ETAPES) return;
+  ART['ch' + c] = { w: 430, h: 300, t: [[nom.toUpperCase(), 215, 68, Math.min(52, Math.round(620 / nom.length)), 'M', '#33162B', 'center'], [LIEUX[lieu(xEtape(i))], 215, 103, 26, 'N', '#33162B', 'center']], s: `<g stroke="#D9305F" stroke-width="5" stroke-linejoin="round"><path d="M60 110h24v184H60zM346 110h24v184h-24z" fill="#F5AE82"/><rect x="10" y="14" width="410" height="106" rx="14" fill="${CHAPITRES[c][1]}"/></g>` };
   poser('ch' + c, xEtape(i) - 8.6, -1.7, 1.05, { s: 9 });
 });
+// Le panneau à l'entrée de la ville
+ART.fuck = { w: 430, h: 300, t: [['FUCK LES GÉANTS', 215, 64, 38, 'M', '#33162B', 'center'], ['du Net', 215, 103, 30, 'N', '#33162B', 'center']], s: `<g stroke="#D9305F" stroke-width="5" stroke-linejoin="round"><path d="M60 110h24v184H60zM346 110h24v184h-24z" fill="#F5AE82"/><rect x="10" y="14" width="410" height="106" rx="14" fill="#FBEE86"/></g>` };
+poser('fuck', X_PANNEAU, -1.7, 1.05, { s: 9 });
 // Les flocons à attraper (en sautant) et les pubs à renverser (en fonçant dedans).
 // Les flocons flottent à trois hauteurs : 1,05, 1,75 ou 2,2 m. Pas de
 // flocon une étape sur trois, pour ne pas lasser.
@@ -2130,11 +2227,12 @@ H.add(luge);
 // La vraie fonction equiper() : montre les équipements gagnés et habille la chouette
 let enLuge = false;
 equiper = () => {
-  enLuge = estFait('0d0') && !etat.ski;
+  enLuge = aGagne('luge') && !etat.ski;
   luge.visible = enLuge;
   skA.visible = skB.visible = bA.visible = bB.visible = !enLuge;
-  masque.visible = estFait('4d1');
-  cape.visible = estFait('10d1');
+  $('bT').hidden = !aGagne('thermos');
+  masque.visible = aGagne('masque');
+  cape.visible = aGagne('cape');
 
   // Bonnet et écharpe aux bonnes couleurs
   hib.material = decoupe(dessinHabille('hibou')).m;
@@ -2155,7 +2253,7 @@ equiper = () => {
 };
 equiper();
 
-// La famille : une ou deux luges en bois tirées par la maman, un bébé par
+// La famille : une à trois luges en bois tirées par la maman, un bébé par
 // étape bouclée (7 par luge). PLACES : la position de chaque bébé dans la
 // luge [en avant, en hauteur, en profondeur] ; 4 devant, 3 derrière, 1 tout en haut.
 const PLACES = [[.62,.5,.03], [.14,.5,.03], [-.34,.5,.03], [-.82,.5,.03], [.38,.86,-.04], [-.1,.86,-.04], [-.58,.86,-.04], [-.1,1.2,-.1]];
@@ -2165,8 +2263,8 @@ const corde = () => {
   S.add(m);
   return m;
 };
-// Deux luges ; la seconde n'apparaît qu'au 8e bébé. d : sa distance derrière la maman.
-const luges = [0, 1].map(i => {
+// Trois luges, une par groupe de 7 bébés : chacune n'apparaît que s'il le faut. d : sa distance derrière la maman.
+const luges = [0, 1, 2].map(i => {
   const g = new THREE.Group(), m = plan('traineau', .7);
   m.position.z = .09;
   g.add(m);
@@ -2176,7 +2274,7 @@ const luges = [0, 1].map(i => {
 });
 const oeuf = plan('oeuf', .46);
 S.add(oeuf);
-// Les 15 bébés possibles (l'œuf, puis un par étape). Cinq dessins qui
+// Les bébés possibles (l'œuf, puis un par étape). Cinq dessins qui
 // alternent, chacun avec sa version yeux fermés (bebed). Chaque bébé :
 //   la     est-il dans la luge ?            t   avancement de son arrivée (0 à 1)
 //   clin   compte à rebours du clin d'œil   hop son petit saut quand on le touche
@@ -2250,7 +2348,7 @@ function famille(dt) {
       } else b.la = false;
       b.g.visible = la;
     }
-    luges[1].g.visible = luges[1].corde.visible = k > 7;
+    luges.forEach((l, n) => l.g.visible = l.corde.visible = !n || k > 7 * n);
     premier = false;
   }
 
@@ -2287,7 +2385,7 @@ function famille(dt) {
 
   for (const b of bebes) {
     if (!b.la) continue;
-    const l = luges[b.rang > 6 ? 1 : 0], [u0, h, z] = PLACES[b.rang > 6 ? b.rang - 7 : b.rang], u = u0 * c;
+    const l = luges[Math.floor(b.rang / 7)], [u0, h, z] = PLACES[b.rang % 7], u = u0 * c;
     // Les petits sautillent : beaucoup pendant un salto, un peu quand ça va vite
     const sa = moinsDeMouvement ? 0 : (salto > 0 || air ? Math.abs(Math.sin(temps * 11 + b.ph)) * .16 : v1 > 1 ? Math.abs(Math.sin(temps * 7 + b.ph)) * .05 : 0);
     const H1 = h + sa + (b.hop > 0 ? Math.sin(b.hop * Math.PI) * .5 : 0);
@@ -2493,7 +2591,7 @@ function faim() {
   if (q === passe) return;
   const enAvancant = q === passe + 1 && v > 0;
   passe = q;
-  if (!enAvancant || q < 0 || q > 11 || etapeBouclee(q)) return;
+  if (!enAvancant || q < 0 || q >= NB_PRINCIPALES || etapeBouclee(q)) return;
   if (++sautees % 3) return;
   const nes = bebesNes();
   if (!nes.length) return;
@@ -2509,7 +2607,7 @@ function pas(dt) {
   // 1. La direction voulue : les touches, sinon la molette, sinon l'avance automatique
   let ac = 0;
   const dir = (touches.d - touches.g) || (Math.abs(molette) > .3 ? Math.sign(molette) : 0) || (avanceSeule ? 1 : 0);
-  if (partieLancee && !bloque) ac = dir * (air ? 7 : enLuge ? 18 : 15);  // la luge accélère mieux
+  if (partieLancee && !bloque) ac = dir * (air ? 7 : enLuge ? 18 : 15) * (elan > 0 ? 1.8 : 1);  // la luge accélère mieux
   molette *= Math.pow(.05, dt);  // l'élan de la molette s'éteint vite
 
   // 2. La pente pousse dans les descentes (sauf à l'arrêt complet : on ne glisse pas tout seul)
@@ -2519,7 +2617,9 @@ function pas(dt) {
   v += ac * dt;
   v *= Math.pow(dir && !bloque ? .42 : .045, dt);
   if (air && !dir) v *= 1;  // (en l'air, pas de frottement de plus)
-  v = borne(v, -7.5, enLuge ? 14 : 10.5);
+  v = borne(v, -7.5, (enLuge ? 14 : 10.5) * (elan > 0 ? 1.45 : 1));
+  elan -= dt;
+  if (recharge > 0 && (recharge -= dt) <= 0) $('bT').disabled = false;
   if (Math.abs(v) < .05 && !dir) v = 0;
 
   // 4. Arrêt à chaque nouvelle halte. cible : là où on s'arrête.
@@ -2540,7 +2640,7 @@ function pas(dt) {
       const s = carteOuverte;
       fermer();
       // Partie sans rien cocher : la chouette le note comme une promesse
-      if (s < 12 && !nbGestesFaits(s) && !etat.o['p' + s]) {
+      if (s < NB_PRINCIPALES && !nbGestesFaits(s) && !etat.o['p' + s]) {
         etat.j[s] = 1;
         etat.o['p' + s] = 1;
         pancarte(s);
@@ -2583,7 +2683,7 @@ function pas(dt) {
   const s = sol(x);
   if (air) {
     vy -= 19 * dt;
-    if (touches.s && vy < -1.7 && estFait('10d1')) vy = -1.7;
+    if (touches.s && vy < -1.7 && aGagne('cape')) vy = -1.7;
     y += vy * dt;
     if (y <= s) {
       y = s;
@@ -2625,12 +2725,12 @@ function pas(dt) {
     blip(880 + Math.random() * 200, .09);
     sauvegarder();
   }
-  for (const p of pubs) if (!p.ko && p.a > -.7 && Math.abs(p.x - x) < (estFait('4d1') ? 4.2 : .72) && y < p.g.position.y + (estFait('4d1') ? 9 : 1.25)) {
+  for (const p of pubs) if (!p.ko && p.a > -.7 && Math.abs(p.x - x) < (aGagne('masque') ? 4.2 : .72) && y < p.g.position.y + (aGagne('masque') ? 9 : 1.25)) {
     p.ko = 1;
     p.v = -9;
     etat.p++;
     $('nP').textContent = etat.p;
-    if (!estFait('4d1')) v *= .72;
+    if (!aGagne('masque')) v *= .72;
     jeter(p.x, p.g.position.y + 1, .5, 16, CS, 5);
     blip(240, .1); blip(180, .14, .08);
     sauvegarder();
@@ -2788,7 +2888,7 @@ function avancer(dt, muet) {
   corps.scale.y = 1 + (air ? .05 : -.03 * vit + (moinsDeMouvement ? 0 : Math.sin(temps * 2.2) * .012));
   corps.position.y = enLuge ? .4 : 0;
   cape.rotation.z = lerp(-.12, -.95, air ? 1 : Math.min(1, vit * 1.2)) + (moinsDeMouvement ? 0 : Math.sin(temps * 8) * .06);
-  masque.visible = estFait('4d1');
+  masque.visible = aGagne('masque');
 
   // Le sens : la chouette se retourne (en s'aplatissant) quand elle change de direction
   const sens = carteOuverte >= 0 ? 1 : v < -.4 ? -1 : v > .4 ? 1 : H.userData.s || 1;
@@ -2948,10 +3048,19 @@ addEventListener('storage', e => {
     const X = etat.x;
     etat = Object.assign(partieVierge(), JSON.parse(e.newValue));
     etat.x = X;
+    if (!!etat.secret !== secretOuvert) return location.reload();  // le niveau secret a été ouvert dans l'autre onglet
     if (partieLancee) { fermer(); majPiste(); equiper(); for (let i = 0; i < NB_ETAPES; i++) pancarte(i); }
   } catch (_) {}
 });
 addEventListener('pagehide', sauvegarder);
+
+// On vient d'ouvrir le niveau secret : direction la grotte
+try {
+  if (sessionStorage.getItem('entree')) {
+    sessionStorage.removeItem('entree');
+    if (secretOuvert) { $('jouer').onclick(); aller(NB_PRINCIPALES); bravo('Niveau secret ! Tu gagnes le bonnet de nerd.', 3600); }
+  }
+} catch (e) {}
 
 // Pour l'aperçu dans Claude : garder la partie quand le code est rechargé à chaud
 window.claude?.hot?.snapshot?.(() => ({ etat, joue: partieLancee }));

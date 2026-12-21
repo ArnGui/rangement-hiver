@@ -1,0 +1,213 @@
+"""Joue le jeu tout seul, en format ordi et téléphone, et vérifie les règles.
+
+Usage, depuis le dossier jeu/ :
+    python3 verifier.py            vérifie jeu/site
+    python3 verifier.py captures   enregistre aussi des images (v_*.png)
+
+Il faut Playwright et un Chrome installé (ou : playwright install chromium).
+S'arrête sur la première erreur ; affiche « Tout est bon » sinon.
+"""
+import sys
+import json
+import pathlib
+import re
+from playwright.sync_api import sync_playwright
+
+PAGE = (pathlib.Path(__file__).resolve().parent / 'site/index.html').as_uri() + '#test'
+CAPTURES = 'captures' in sys.argv
+OPTIONS = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']
+
+
+def ouvrir(nav, nom, sauvegarde=None, cle='grand-rangement-v2', **k):
+    ctx = nav.new_context(**k)
+    g = ctx.new_page()
+    g.nom, g.erreurs = nom, []
+    g.on('console', lambda m: g.erreurs.append(m.text) if m.type == 'error' else None)
+    g.on('pageerror', lambda e: g.erreurs.append(str(e)))
+    if sauvegarde:
+        ctx.add_init_script(f'if(!localStorage.getItem({cle!r})) localStorage.setItem({cle!r},{json.dumps(json.dumps(sauvegarde))})')
+    ctx.add_init_script('HTMLDialogElement.prototype.showModal=function(){}')  # le choix du prénom s'ouvre avec un délai : il gênerait les clics
+    g.goto(PAGE)
+    pret(g)
+    return g
+
+
+pret = lambda g: g.wait_for_selector('body[data-pret]', state='attached', timeout=90000)
+partie = lambda g: g.evaluate("JSON.parse(localStorage.getItem('grand-rangement-v2'))")
+
+
+def avancer(g, s):
+    g.evaluate('s=>{const n=Math.round(s*60);for(let i=0;i<n;i++)__jeu.avancer(1/60,i<n-1)}', s)
+
+
+def aller(g, i):
+    g.evaluate('i=>__jeu.aller(i)', i)
+    avancer(g, .4)
+    g.wait_for_selector('#carte article')
+
+
+def photo(g, nom):
+    if CAPTURES:
+        avancer(g, 1.2)
+        g.wait_for_timeout(700)
+        g.screenshot(path=f'v_{g.nom}_{nom}.png')
+
+
+def deborde(g):
+    """La carte tient dans l'écran, et rien ne dépasse en largeur."""
+    r = g.evaluate("""()=>{document.getAnimations().forEach(x=>{try{x.finish()}catch(e){}});const a=document.querySelector('#carte article').getBoundingClientRect(),c=document.querySelector('.corps');
+      return [a.left>=0,a.right<=innerWidth,a.top>=0,a.bottom<=innerHeight,c.scrollWidth<=c.clientWidth+1]}""")
+    assert all(r), (g.nom, r)
+
+
+def parcours(nav, nom, **k):
+    g = ouvrir(nav, nom, **k)
+    photo(g, 'accueil')
+    g.click('#jouer')
+    assert g.evaluate("document.querySelectorAll('.cubes button').length") == 10
+    assert g.evaluate("getComputedStyle(document.getElementById('vest')).visibility") == 'hidden'
+    aller(g, 0)
+    photo(g, 'echauffement')
+    g.click('[data-a=passer]')   # l'échauffement se passe, puis revient à la fin
+    assert g.inner_text('.geste h3') == 'Choisis ta phrase secrète'
+    photo(g, 'geste')
+    for i in range(10):
+        aller(g, i)
+        tour = 0
+        while g.locator('[data-fait]').count():
+            assert g.locator('.geste').count() == 1  # un seul geste à la fois
+            deborde(g)
+            g.click('[data-fait]')
+            if g.locator('#hibou [data-r="1"]').is_visible():
+                photo(g, f'serment{i}') if i == 0 else None
+                g.click('#hibou [data-r="1"]')
+            tour += 1
+            assert tour < 9
+        deborde(g)
+        if i in (0, 3, 6):
+            photo(g, f'bouclee{i+1}')
+        assert g.locator('.faits button').count() == g.evaluate('i=>ETAPES[i].d.length', i)
+    p = partie(g)
+    assert set(p['l']) == {'luge', 'masque', 'thermos', 'cape'}, p['l']
+    assert p['c']['0e'] and len(p['c']) == g.evaluate('ETAPES.reduce((n,e)=>n+e.d.length,1)')
+    # Défaire un geste
+    aller(g, 1)
+    g.click('.faits button >> nth=0')
+    assert g.locator('[data-fait="1d0"]').count() == 1
+    g.click('[data-fait]')
+    # La ville : on y arrive en skiant, et les trois victoires sont comptées
+    g.evaluate("()=>{const v=JSON.parse(localStorage['grand-rangement-v2']);}")
+    g.evaluate('__jeu.aller(2)')
+    g.keyboard.press('Escape')
+    g.evaluate('__jeu.poser(24+3*27-11-1.5)')
+    avancer(g, .5)
+    assert 'Trois géants' in g.inner_text('#carte'), g.inner_text('#carte')[:200]
+    deborde(g)
+    photo(g, 'ville')
+    # Le thermos : une gorgée, et on va plus vite qu'au maximum normal (14)
+    g.keyboard.press('Escape')
+    g.evaluate('__jeu.poser(120)')
+    g.evaluate('__jeu.T.d=1')
+    g.click('#bT')
+    vmax = g.evaluate('()=>{let m=0;for(let i=0;i<150;i++){__jeu.avancer(1/60,true);m=Math.max(m,__jeu.v())}return m}')
+    g.evaluate('__jeu.T.d=0')
+    assert vmax > 14.5, vmax
+    assert g.is_disabled('#bT')
+    # Le chalet, puis la grotte
+    aller(g, 10)
+    deborde(g)
+    photo(g, 'chalet')
+    assert g.locator('.bilan .ok').count() == 4
+    g.evaluate("document.querySelector('.grotte').scrollIntoView()")
+    photo(g, 'nerd')
+    with g.expect_navigation():
+        g.click('[data-a=secret]')
+    pret(g)
+    assert g.evaluate("document.querySelectorAll('.cubes button').length") == 18
+    assert partie(g)['h']['b'] == 'nerd'
+    avancer(g, .4)
+    photo(g, 'grotte')
+    for i in range(10, 18):
+        aller(g, i)
+        deborde(g)
+        for c in g.locator('.abord input').all():
+            if not c.is_checked():
+                c.click()
+            for _ in range(2):
+                if g.locator('#hibou [data-r="1"]').is_visible():
+                    g.click('#hibou [data-r="1"]')
+        assert g.evaluate("()=>[...document.querySelectorAll('.abord input')].every(c=>c.checked)"), i
+        if i in (13, 16):
+            photo(g, f'zone{i}')
+    avancer(g, 3)
+    photo(g, 'famille')
+    aller(g, 18)
+    assert g.locator('[data-a=secret]').count() == 0
+    # Un tour complet de la longue piste, sans erreur
+    g.keyboard.press('Escape')
+    g.evaluate('()=>{for(let x=5;x<__jeu.L+3;x+=4){__jeu.poser(x);__jeu.avancer(1/60,true)}}')
+    assert not g.erreurs, g.erreurs[:3]
+    print(nom, ': parcours complet, vitesse avec le thermos', round(vmax, 1))
+    g.context.close()
+
+
+def plus_tard(nav):
+    g = ouvrir(nav, 'plustard', viewport={'width': 390, 'height': 800})
+    g.click('#jouer')
+    aller(g, 1)
+    g.click('[data-a=plustard]')
+    g.click('#hibou [data-r="0"]')
+    with g.expect_download():
+        g.click('#hibou [data-q] >> nth=0')
+    assert partie(g)['rdv']['k'] == '1d0'
+    # Répondre non au serment défait le dernier geste
+    aller(g, 2)
+    for _ in range(3):
+        g.click('[data-fait]')
+        g.wait_for_timeout(50)
+        if g.locator('#hibou [data-r]').count() and g.locator('#hibou [data-r="0"]').is_visible():
+            g.click('#hibou [data-r="0"]')
+    assert '2d2' not in partie(g)['c'] and 'thermos' not in partie(g)['l']
+    assert not g.erreurs, g.erreurs[:3]
+    # Le raccourci caché
+    g.keyboard.press('Escape')
+    with g.expect_navigation(timeout=8000):
+        g.keyboard.type('nerd')
+    pret(g)
+    assert partie(g)['secret'] == 1
+    print('plus tard, serment refusé, raccourci : bons')
+    g.context.close()
+
+
+def conversion(nav):
+    """Une partie du jeu en 13 étapes garde ses gestes, flocons et équipements."""
+    v1 = dict(x=100, c={'0s1_1': 1, '0d0': 1, '0d1': 1, '0s0_0': 1, '4d0': 1, '4d1': 1, '10d1': 1, '12d0': 1}, f=77, d=10, p=3, vu={'0': 1}, j={}, o={}, ski=0, a={'bnuit': 1}, h={'b': 'nuit'}, noms={'-1': 'Raclette', '0': '<b>Gérard</b>'}, la=1, rdv={'k': '4d0', 't': 9e12})
+    g = ouvrir(nav, 'conversion', v1, 'grand-rangement-v1', viewport={'width': 1280, 'height': 720})
+    assert 'revoil' in g.inner_text('#accueil').lower() and 'Raclette' in g.inner_text('#accueil')
+    photo(g, 'retour')
+    g.click('#jouer')
+    aller(g, 0)
+    g.wait_for_timeout(100)
+    g.evaluate("dispatchEvent(new Event('pagehide'))")
+    p = partie(g)
+    assert all(p['c'].get(k) for k in ('0e', '0d0', '0d1', '0d2', '0d3', '1d0', '1d1', '1d2', '1d3')), p['c']
+    assert p['f'] == 77 and p['a'] == {'bnuit': 1} and p['noms']['0'] == '<b>Gérard</b>'
+    assert set(p['l']) == {'luge', 'masque', 'cape'}
+    assert 'rdv' not in p  # le geste du rendez-vous est déjà fait
+    assert any(int(re.match(r'\d+', k)[0]) >= 10 for k in p['c'])  # le geste du NAS attend au niveau secret
+    assert g.evaluate("!!localStorage.getItem('grand-rangement-v1')")
+    assert not g.erreurs, g.erreurs[:3]
+    print('conversion : bonne')
+    g.context.close()
+
+
+with sync_playwright() as q:
+    try:
+        nav = q.chromium.launch(args=OPTIONS)
+    except Exception:
+        nav = q.chromium.launch(args=OPTIONS, channel='chrome')
+    conversion(nav)
+    plus_tard(nav)
+    parcours(nav, 'ordi', viewport={'width': 1280, 'height': 720})
+    parcours(nav, 'tel', viewport={'width': 390, 'height': 800}, has_touch=True, is_mobile=True)
+    print('Tout est bon')
