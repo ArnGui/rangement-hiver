@@ -66,7 +66,7 @@ function geants(){
 }
 function arrivee(){
   const g=Object.values(etat.c).filter(Boolean).length, f=ETAPES.filter((_,i)=>fini(i)).length, pr=ETAPES.map((_,i)=>i).filter(i=>etat.j[i]&&!fini(i)), s=n=>n>1?'s':'';
-  $('carte').innerHTML=`<article style="--pc:#FBEE86"><header><small><span>Arrivée</span></small><h2>${g?'Un chocolat chaud':'Un chocolat tiède'}</h2><p>${g?`${f} étape${s(f)} bouclée${s(f)}, ${g} geste${s(g)} fait${s(g)}, ${etat.f} flocon${s(etat.f)} et ${etat.p} pub${s(etat.p)} au tapis.`:`Zéro geste, ${etat.f} flocon${s(etat.f)}. Belle descente. Et tes mots de passe, on en parle ?`}</p></header>
+  $('carte').innerHTML=`<article style="--pc:#FBEE86"><header><small><span>Arrivée</span></small><h2>${g?'Un chocolat chaud':'Un chocolat tiède'}</h2><p>${g?`${f} étape${s(f)} bouclée${s(f)}, ${g} geste${s(g)} fait${s(g)}, ${etat.f} flocon${s(etat.f)} et ${etat.p} pub${s(etat.p)} au tapis.${f?` ${f} bébé${s(f)} chouette${s(f)} au chaud.`:''}`:`Zéro geste, ${etat.f} flocon${s(etat.f)}. Belle descente. Et tes mots de passe, on en parle ?`}</p></header>
   <div class="corps">${pr.length?`<h3>Tu m’as fait ${pr.length} promesse${s(pr.length)}</h3><p>Je les ai notées. J’ai une très bonne mémoire, et de grands yeux.</p><p class="prom">${pr.map(i=>`<button data-va="${i}">${ETAPES[i].t}</button>`).join('')}</p>`:''}<h3>Et après : la routine</h3><p>Le grand rangement ne se refait pas. Ces huit gestes, une fois par trimestre, suffisent.</p><ul>${ROUTINE.map(r=>`<li>${r}</li>`).join('')}</ul></div>
   <footer><button data-a="infos">Sources</button><button class="go" data-a="suite">Repartir pour un tour →</button></footer></article>`;
 }
@@ -90,7 +90,7 @@ $('carte').addEventListener('change',ev=>{ const k=ev.target.dataset.k; if(!k) r
   if(!ev.target.checked){ blip(330,.09); return decocher([k],i) }
   etat.c[k]=1; blip(660,.09); const t=performance.now(); serie=serie.filter(s=>t-s.t<6000); serie.push({k,t});
   const fin=()=>{ garder(); majPiste(); pancarte(i); equiper() };
-  const boucle=()=>{ if(!fini(i)||etat.o['e'+i]) return fin(); demander(`Avant de boucler l’étape, regarde-moi dans les yeux. ${CHOUETTE[i][1]}`,'Oui, juré','Euh… non',()=>{ etat.o['e'+i]=1; delete etat.j[i]; fin(); bravo(i<13?`Étape ${i+1} bouclée !`:'Bonus bouclé !'); [523,659,784,1047].forEach((f,q)=>blip(f,.16,q*.09)); fete(i) },m=>{ decocher([k],i); if(!m) dire('Merci de ta franchise. La case t’attend, et moi aussi.') }) };
+  const boucle=()=>{ if(!fini(i)||etat.o['e'+i]) return fin(); demander(`Avant de boucler l’étape, regarde-moi dans les yeux. ${CHOUETTE[i][1]}`,'Oui, juré','Euh… non',()=>{ etat.o['e'+i]=1; delete etat.j[i]; fin(); bravo((i<13?`Étape ${i+1} bouclée !`:'Bonus bouclé !')+' Un bébé chouette monte à bord.'); [523,659,784,1047].forEach((f,q)=>blip(f,.16,q*.09)); fete(i) },m=>{ decocher([k],i); if(!m) dire('Merci de ta franchise. La case t’attend, et moi aussi.') }) };
   const lot=LOTS[k];
   if(lot&&!etat.o[k]) return demander(lot.q,'Oui, promis','Pas encore',()=>{ etat.o[k]=1; serie=[]; fin(); bravo(lot.t); [392,523,659,784].forEach((f,q)=>blip(f,.18,q*.1)); fete(i); boucle() },m=>{ decocher([k],i); if(!m) dire(`Fais-le, puis reviens : il y a ${lot.n} à gagner.`) });
   if(fini(i)&&!etat.o['e'+i]) return boucle();
@@ -285,6 +285,27 @@ const luge=plan('luge',.66), masque=plan('masque',.78), cape=plan('cape',.95); l
 { const g=masque.geometry=masque.geometry.clone(); g.center(); masque.position.set(0,.985,.06); const h=cape.geometry=cape.geometry.clone(); h.computeBoundingBox(); h.translate(-h.boundingBox.max.x+.12,-h.boundingBox.max.y+.1,0); cape.position.set(-.05,.86,-.09) } corps.add(masque,cape); H.add(luge);
 let enLuge=false; equiper=()=>{ enLuge=a('0d0')&&!etat.ski; luge.visible=enLuge; skA.visible=skB.visible=bA.visible=bB.visible=!enLuge; masque.visible=a('4d1'); cape.visible=a('10d1'); $('bL').hidden=!a('0d0')||!joue; $('bL').textContent=enLuge?'Prendre les skis':'Prendre la luge' }; equiper();
 
+// famille : une ou deux luges en bois tirées par la maman, un bébé par étape bouclée (7 par luge)
+const PLACES=[[.62,.5,.03],[.14,.5,.03],[-.34,.5,.03],[-.82,.5,.03],[.38,.86,-.04],[-.1,.86,-.04],[-.58,.86,-.04]];
+const corde=()=>{ const g=new THREE.PlaneGeometry(1,.045), m=new THREE.Mesh(g,mat({color:'#B3224F'})); S.add(m); return m };
+const luges=[0,1].map(i=>{ const g=new THREE.Group(), m=plan('traineau',.7); m.position.z=.09; g.add(m); S.add(g); g.visible=!i; return {g,d:2.75+i*2.65,r:0,y:0,corde:corde()} });
+const bebes=ETAPES.map((_,i)=>{ const g=new THREE.Group(), e=plan('bebe'+i%5,.42), d=plan('bebed'+i%5,.42); d.visible=false; g.add(e,d); g.visible=false; S.add(g); return {g,e,d,i,la:false,t:0,ph:i*1.7,clin:i%4,px:0,py:0,dx:0,dy:0} });
+let trace=[], premier=true;
+const hauteur=X=>{ let h=sol(X); for(let i=trace.length-1;i>0;i--){ const p=trace[i-1], q=trace[i]; if(X>=p[0]&&X<=q[0]&&q[0]-p[0]<1){ h=Math.max(h,lerp(p[1],q[1],(X-p[0])/(q[0]-p[0]||1))); break } } return h };
+function piou(n=1){ for(let i=0;i<n;i++){ blip(1500+Math.random()*500,.06,i*.13); blip(2100+Math.random()*400,.07,i*.13+.05) } }
+function famille(dt){
+  const f=trace[trace.length-1]; if(!f||Math.abs(f[0]-x)>1.2){ trace=[[x,y]] } else if(x-f[0]>.04) trace.push([x,y]); else if(x<f[0]) while(trace.length&&trace[trace.length-1][0]>=x) trace.pop(); if(trace.length>400) trace.shift();
+  if(!question){ let k=0; for(const b of bebes){ const la=fini(b.i); if(la){ b.rang=k++; if(!b.la){ b.la=true; b.t=premier?1:0; b.dx=stX(b.i)+1.6; b.dy=sol(b.dx)+2.6; if(!premier) setTimeout(()=>piou(3),500) } } else b.la=false; b.g.visible=la } luges[1].g.visible=luges[1].corde.visible=k>7; premier=false }
+  let ax=x-.72, ay=y+(enLuge?.32:.52);
+  for(const l of luges){ const X=x-l.d, Y=hauteur(X)+.03, p=(hauteur(X+.7)-hauteur(X-.7))/1.4; l.x=X; l.y=Y; l.r+=(Math.atan(p)-l.r)*Math.min(1,dt*14); l.g.position.set(X,Y,.3); l.g.rotation.z=l.r;
+    const bx=X+1.12*Math.cos(l.r)-.42*Math.sin(l.r), by=Y+.42*Math.cos(l.r)+1.12*Math.sin(l.r), w=Math.hypot(ax-bx,ay-by); l.corde.position.set((ax+bx)/2,(ay+by)/2,.3); l.corde.rotation.z=Math.atan2(ay-by,ax-bx); l.corde.scale.x=w; ax=X-1.05; ay=Y+.4 }
+  const v1=Math.abs(v), dort=v1<.1&&ouverte<0&&joue;
+  for(const b of bebes){ if(!b.la) continue; const l=luges[b.rang>6?1:0], [u,h,z]=PLACES[b.rang%7], sa=calme?0:(salto>0||air?Math.abs(Math.sin(temps*11+b.ph))*.16:v1>1?Math.abs(Math.sin(temps*7+b.ph))*.05:0), H1=h+sa, tx=l.x+u*Math.cos(l.r)-H1*Math.sin(l.r), ty=l.y+H1*Math.cos(l.r)+u*Math.sin(l.r);
+    if(b.t<1){ b.t=calme?1:Math.min(1,b.t+dt/1.15); const t=doux(b.t); b.g.position.set(lerp(b.dx,tx,t),lerp(b.dy,ty,t)+Math.sin(Math.PI*t)*1.9,.3+z+(1-t)*.5); b.g.rotation.z=-6.2832*(1-t); if(b.t===1){ jeter(tx,ty+.4,.5,8,['#fff','#F7C3D0'],2.5); blip(260,.08) } }
+    else { b.g.position.set(tx,ty,.3+z); b.g.rotation.z=l.r+(calme?0:Math.sin(temps*2.3+b.ph)*.05)+borne(-v*.012,-.1,.1) }
+    b.clin-=dt; if(b.clin<0) b.clin=1.6+Math.random()*3.4; const f=b.clin<.13||dort; b.d.visible=f; b.e.visible=!f }
+}
+
 // neige, poudreuse et confettis de papier
 const disque=new THREE.CircleGeometry(.05,6), nNeige=calme?0:190, neige=new THREE.InstancedMesh(disque,new THREE.MeshBasicMaterial({color:'#ffffff'}),Math.max(1,nNeige)), fl=[]; neige.frustumCulled=false; neige.count=nNeige; S.add(neige); for(let i=0;i<nNeige;i++) fl.push({x:Math.random()*40-20,y:Math.random()*17-5,z:Math.random()*8-5,s:.5+Math.random()*1.1,p:Math.random()*9});
 const nC=170, conf=new THREE.InstancedMesh(new THREE.PlaneGeometry(.15,.11),new THREE.MeshBasicMaterial({color:'#fff',side:THREE.DoubleSide}),nC), cf=[]; conf.frustumCulled=false; S.add(conf); for(let i=0;i<nC;i++){ cf.push({v:0,x:0,y:0,z:0,a:0,b:0,c:0,r:0}); conf.setColorAt(i,new THREE.Color('#fff')) } let ic=0; const col=new THREE.Color();
@@ -296,7 +317,7 @@ fete=i=>{ const x=stX(i); jeter(x+.5,sol(x)+3,.6,70,CS,7); haltes[i].v+=7; halte
 let x=borne(etat.x,3,FIN+1.5), y=sol(x), v=0, vy=0, air=false, rot=0, salto=0, cx=x, cy=y, dx=0, dy=0, dist=18, t0=0, temps=0, cran=0, clin=2, vrille=0;
 aller=i=>{ ou=-1; x=i<0?5:stX(i)-.9; y=sol(x); v=vy=0; fermer(); congedie=-1; cx=x; cy=y; auto=false; molette=0; bloque=true; if(i<0) etat.vu={}; jeter(x,y+1,.4,24,['#fff','#BFE3F3'],5) };
 function taille(){ const w=innerWidth,h=innerHeight; GL.setSize(w,h,false); cam.aspect=w/h; cam.updateProjectionMatrix() } addEventListener('resize',taille); taille();
-function boucler(){ x-=L; y-=D; cx-=L; cy-=D; for(const f of fl) f.x-=L; for(const c of cf){ c.x-=L; c.y-=D }
+function boucler(){ x-=L; y-=D; for(const p of trace){ p[0]-=L; p[1]-=D } cx-=L; cy-=D; for(const f of fl) f.x-=L; for(const c of cf){ c.x-=L; c.y-=D }
   for(const p of pieces){ if(p.jumeau){ p.a=p.jumeau.a; p.v=p.jumeau.v; p.jumeau.a=-1.62; p.jumeau.v=0 } else if(p.x<L-24&&!p.fige){ p.a=-1.62; p.v=0 } if(p.pub) p.ko=0 }
   for(const f of flocons) if(f.x<L-24) f.pris=f.jumeau?f.jumeau.pris:0; for(const f of flocons) if(f.x>L-24) f.pris=0;
   etat.tour=(etat.tour||1)+1; const g=etat.vu[GEANT]; etat.vu={[GEANT]:g}; let r=0; for(let i=0;i<N;i++) if(fini(i)) etat.vu[i]=1; else { r++; delete etat.o['p'+i] }
@@ -314,7 +335,7 @@ function pas(dt){
   const nx=Math.max(x+v*dt,2.2); if(nx===2.2) v=0; x=nx; if(x>L+4) boucler();
   if(saut>0){ saut-=dt; if(joue&&!air){ vy=7.6+Math.max(0,pente(x)*v)*.6; air=true; y+=.02; saut=0; blip(430,.12); blip(620,.1,.05) } else if(joue&&air&&!salto&&y-sol(x)>.55){ salto=6.2832; vrille=1; saut=0; blip(880,.14) } }
   const s=sol(x);
-  if(air){ vy-=19*dt; if(T.s&&vy<-1.7&&a('10d1')) vy=-1.7; y+=vy*dt; if(y<=s){ y=s; air=false; if(vy<-3){ jeter(x,y+.1,.5,9,['#fff','#BFE3F3'],3); blip(150,.07) } vy=0; if(vrille){ if(salto<=1.2){ etat.f+=3; $('nF').textContent=etat.f; bravo('Salto ! +3 flocons'); jeter(x,y+1.2,.5,26,CS,6); sonSalto() } else { blip(196,.16); blip(147,.24,.1) } vrille=0; salto=0 } } }
+  if(air){ vy-=19*dt; if(T.s&&vy<-1.7&&a('10d1')) vy=-1.7; y+=vy*dt; if(y<=s){ y=s; air=false; if(vy<-3){ jeter(x,y+.1,.5,9,['#fff','#BFE3F3'],3); blip(150,.07) } vy=0; if(vrille){ if(salto<=1.2){ etat.f+=3; $('nF').textContent=etat.f; bravo('Salto ! +3 flocons'); jeter(x,y+1.2,.5,26,CS,6); sonSalto(); if(bebes.some(b=>b.la)) setTimeout(()=>piou(4),650) } else { blip(196,.16); blip(147,.24,.1) } vrille=0; salto=0 } } }
   else { const vs=pente(x)*v; const s2=sol(x+v*dt*2); if(v>5&&vs>1.3&&s2<s+vs*dt*2-.012){ air=true; vy=vs*1.15 } y=s }
   if(!air&&Math.abs(v)>5.5&&Math.random()<dt*16) jeter(x-Math.sign(v)*.8,y+.05,.4,1,['#fff'],2.2);
   // flocons, pubs
@@ -348,12 +369,13 @@ function avancer(dt,muet){
   const sens=v<-.4?-1:v>.4?1:H.userData.s||1; H.userData.s=sens; H.scale.x+=(sens-H.scale.x)*Math.min(1,dt*14); if(Math.abs(H.scale.x)<.05) H.scale.x=.05*sens;
   ech.rotation.z=(calme?0:Math.sin(temps*9)*(.06+.12*vit))+lerp(1.05,.1,Math.min(1,vit*1.5)); const pou=!air&&vit>.15&&vit<.85?Math.sin(temps*7):0; bA.rotation.z=-.12-.5*vit+pou*.35; bB.rotation.z=-.2-.55*vit+pou*.35;
   clin-=dt; if(clin<0) clin=2+Math.random()*3; dodo.visible=clin<.13; hib.visible=!dodo.visible;
+  famille(dt);
   // confettis, neige
   const o=new THREE.Object3D(); cf.forEach((c,i)=>{ if(c.v){ c.b-=8*dt; c.a*=.985; c.x+=c.a*dt; c.y+=Math.max(c.b,-2.2)*dt; c.z+=c.c*dt; c.r+=dt*6; if(c.y<sol(c.x)-.02) c.v=0; o.position.set(c.x,c.y,c.z); o.rotation.set(c.r,c.r*.7,c.r*.4); o.scale.setScalar(1) } else o.scale.setScalar(0); o.updateMatrix(); conf.setMatrixAt(i,o.matrix) }); conf.instanceMatrix.needsUpdate=true;
   if(nNeige){ o.rotation.set(0,0,0); fl.forEach((f,i)=>{ f.y-=dt*f.s*.9; f.x+=dt*(Math.sin(temps+f.p)*.3-.2); if(f.y<-5.5) f.y+=17; const px=((f.x-cx+20)%40+40)%40-20+cx; o.position.set(px,cy+f.y+2,f.z); o.scale.setScalar(f.s); o.updateMatrix(); neige.setMatrixAt(i,o.matrix) }); neige.instanceMatrix.needsUpdate=true }
   // caméra
   const w=innerWidth,h=innerHeight, haut=w<=820||w<h, tan=Math.tan(17*Math.PI/180); const but=haut?Math.max(ouverte>=0||!joue?20:15,Math.min(31,9.6/(2*tan*w/h))):18; dist+=(but-dist)*Math.min(1,dt*3); const ppu=h/(2*tan*dist);
-  let ox=joue?(haut?1.4:2.6):(haut?0:-w*.17/ppu+0), oy=0; if(ouverte>=0){ if(haut){ ox=1.0; oy=-h*.315/ppu } else ox=.75+Math.min(500,w*.46)/2/ppu } else if(!joue&&haut) oy=-h*.475/ppu;
+  let ox=joue?(haut?.35:luges[1].g.visible?1.2:2.1):(haut?0:-w*.17/ppu+0), oy=0; if(ouverte>=0){ if(haut){ ox=1.0; oy=-h*.315/ppu } else ox=.75+Math.min(500,w*.46)/2/ppu } else if(!joue&&haut) oy=-h*.475/ppu;
   const e=calme?1:Math.min(1,dt*3.4); dx+=(ox+borne(v*.16,-1,1.3)-dx)*e; dy+=(oy-dy)*e; cx+=(x-cx)*Math.min(1,dt*9); cy+=(y-cy)*Math.min(1,dt*(air?3:6));
   const px=cx+dx, py=cy+dy+2.55; cam.position.set(px,py+1.0,dist); cam.lookAt(px+borne(v*.03,-.3,.3),py-.1,0);
   mur.position.set(px,py,-6.4); { const q=cx+2; let l=rang(q-7), m=rang(q+7), t=0; if(l!==m) t=doux((q-(BORD[l]-7))/14); l%=8; m%=8; teinte.copy(CIEL[l]).lerp(CIEL[m],t); mur.material.color.copy(teinte); S.background.copy(teinte); amb.color.copy(LUM[l]).lerp(LUM[m],t) } murT.offset.set((px/4)%1,(py/4)%1);
