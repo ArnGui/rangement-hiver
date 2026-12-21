@@ -2372,112 +2372,581 @@ fete = i => {
   haltes[i].saute = 1;
 };
 
-// ---------- boucle ----------
-let x=borne(etat.x,3,X_ARRIVEE+1.5), y=sol(x), v=0, vy=0, air=false, rot=0, salto=0, cx=x, cy=y, dx=0, dy=0, dist=18, t0=0, temps=0, cran=0, clin=2, vrille=0;
-aller=i=>{ lieuActuel=-1; x=i<0?5:xEtape(i)-.9; y=sol(x); v=vy=0; fermer(); derniereFermee=-1; cx=x; cy=y; avanceSeule=false; molette=0; bloque=true; if(i<0) etat.vu={}; jeter(x,y+1,.4,24,['#fff','#BFE3F3'],5) };
-function taille(){ const w=innerWidth,h=innerHeight; GL.setSize(w,h,false); cam.aspect=w/h; cam.updateProjectionMatrix() } addEventListener('resize',taille); taille();
-function boucler(){ x-=LONGUEUR_TOUR; y-=DENIVELE_TOUR; for(const p of trace){ p[0]-=LONGUEUR_TOUR; p[1]-=DENIVELE_TOUR } cx-=LONGUEUR_TOUR; cy-=DENIVELE_TOUR; for(const f of fl) f.x-=LONGUEUR_TOUR; for(const c of cf){ c.x-=LONGUEUR_TOUR; c.y-=DENIVELE_TOUR }
-  for(const p of pieces){ if(p.jumeau){ p.a=p.jumeau.a; p.v=p.jumeau.v; p.jumeau.a=-1.62; p.jumeau.v=0 } else if(p.x<LONGUEUR_TOUR-24&&!p.fige){ p.a=-1.62; p.v=0 } if(p.pub) p.ko=0 }
-  for(const f of flocons) if(f.x<LONGUEUR_TOUR-24) f.pris=f.jumeau?f.jumeau.pris:0; for(const f of flocons) if(f.x>LONGUEUR_TOUR-24) f.pris=0;
-  etat.sal=0; etat.tour=(etat.tour||1)+1; const g=etat.vu[HALTE_GEANTS]; etat.vu={[HALTE_GEANTS]:g}; let r=0; for(let i=0;i<NB_ETAPES;i++) if(etapeBouclee(i)) etat.vu[i]=1; else { r++; delete etat.o['p'+i] }
-  lieuActuel=0; bravo(r?`Tour ${etat.tour} ! Je t’arrête là où il reste à faire.`:`Tour ${etat.tour}, tout est fait : profite !`); [392,494,587,784].forEach((f,i)=>blip(f,.2,i*.1)); sauvegarder() }
-// tas de neige du départ : on ne part à gauche qu'après avoir atteint l'étape 7 une première fois
-const VERROU=6, tas=plan('tas',1), MUR=2.4; tas.position.set(-.75,sol(-.75)-.12,.12); S.add(tas); let cogne=0;
-if(etat.libre===undefined&&((etat.tour||1)>1||x>xEtape(VERROU)-3||etat.vu[VERROU]||ETAPES.some((_,i)=>i>=VERROU&&etapeBouclee(i)))) etat.libre=1;
-function deneiger(){ etat.libre=1; sauvegarder() }   // en silence : le joueur est loin du tas
-function reculer(){ x+=LONGUEUR_TOUR; y+=DENIVELE_TOUR; for(const p of trace){ p[0]+=LONGUEUR_TOUR; p[1]+=DENIVELE_TOUR } cx+=LONGUEUR_TOUR; cy+=DENIVELE_TOUR; for(const f of fl) f.x+=LONGUEUR_TOUR; for(const c of cf){ c.x+=LONGUEUR_TOUR; c.y+=DENIVELE_TOUR }
-  for(const p of pieces) if(p.jumeau){ p.jumeau.a=p.a; p.jumeau.v=p.v } else if(p.x>LONGUEUR_TOUR-60&&p.x<LONGUEUR_TOUR-24&&!p.fige&&!p.ko){ p.a=0; p.v=0 }
-  for(const f of flocons) if(f.jumeau) f.jumeau.pris=f.pris;
-  etat.tour=Math.max(1,(etat.tour||1)-1); lieuActuel=lieu(x); sauvegarder() }
-// une étape laissée derrière soi, et la famille a faim
-let passe=Math.floor((x-3.2-X_DEPART)/ECART_ETAPES), affame=0, occupe=0;
-function faim(){ const q=Math.floor((x-3.2-X_DEPART)/ECART_ETAPES); if(q===passe) return; const suit=q===passe+1&&v>0; passe=q; if(!suit||q<0||q>11||etapeBouclee(q)) return; if(++sautees%3) return; const P=bebesNes(); if(!P.length) return;
-  const i=P[affame++%P.length], b=bebes.find(b=>b.i===i), nom=prenomDuBebe(i); bravo(`Attention, ${nom||'ton bébé'} va mourir de faim si tu ne remplis pas les étapes !`,4200); occupe=temps+3.8; if(b) b.hop=1; [988,784,587].forEach((f,k)=>blip(f,.16,k*.15)) }
-function pas(dt){
-  let ac=0; const dir=(touches.d-touches.g)||(Math.abs(molette)>.3?Math.sign(molette):0)||(avanceSeule?1:0);
-  if(partieLancee&&!bloque) ac=dir*(air?7:enLuge?18:15); molette*=Math.pow(.05,dt);
-  if(!air) ac+=-pente(x)*5*(Math.abs(v)>.4||dir?1:0);
-  v+=ac*dt; v*=Math.pow(dir&&!bloque?.42:.045,dt); if(air&&!dir) v*=1; v=borne(v,-7.5,enLuge?14:10.5); if(Math.abs(v)<.05&&!dir) v=0;
-  // arrêt à chaque nouvelle halte
-  const i=Math.round((x-X_DEPART)/ECART_ETAPES), sx=xEtape(i), id=x>X_GEANTS-6&&x<X_GEANTS+3?HALTE_GEANTS:i, cible=id===HALTE_GEANTS?X_GEANTS:i>=0&&i<=NB_ETAPES?sx-.9:1e9;
-  if(partieLancee&&i>=0&&i<=NB_ETAPES&&!etat.vu[id]&&v>0&&x<cible+.4){ const r=cible-x; if(r<5) v=Math.min(v,Math.max(.0,r*2.4)+.25); if(r<.12){ etat.vu[id]=1; v=0; avanceSeule=false; bloque=true; molette=0; ouvrir(id); sauvegarder() } }
-  else if(partieLancee&&carteOuverte<90){ const pr=i>=0&&i<=NB_ETAPES&&Math.abs(x-cible)<2.4; if(pr&&derniereFermee!==id&&Math.abs(v)<2&&carteOuverte!==id) ouvrir(id); if(!pr&&carteOuverte>=0){ const s=carteOuverte; fermer(); if(s<12&&!nbGestesFaits(s)&&!etat.o['p'+s]){ etat.j[s]=1; etat.o['p'+s]=1; pancarte(s); if(!bebesNes().length) bravo('Je te vois filer sans rien faire.') } } if(!pr) derniereFermee=-1; }
-  if(partieLancee&&carteOuverte>=90&&Math.abs(v)>2) fermer();
-  x+=v*dt; cogne-=dt;
-  if(!etat.libre){ if(Math.abs(x-xEtape(VERROU)+.9)<1.2) deneiger(); else if(x<MUR){ x=MUR; if(v<-1){ jeter(x-1.3,y+.9,.5,16,['#fff','#BFE3F3'],4); blip(130,.1); blip(98,.16,.05); v=Math.min(2.2,-v*.45) } else v=Math.max(0,v); if(cogne<=0){ cogne=5; bravo('Trop de neige par ici ! La piste part à droite.') } } }
-  if(x>LONGUEUR_TOUR+4){ etat.libre=1; boucler() } else if(x<1.6&&etat.libre) reculer();
-  if(saut>0){ saut-=dt; if(partieLancee&&!air){ vy=7.6+Math.max(0,pente(x)*v)*.6; air=true; y+=.02; saut=0; blip(430,.12); blip(620,.1,.05) } else if(partieLancee&&air&&!salto&&y-sol(x)>.55){ salto=6.2832; vrille=1; saut=0; blip(880,.14) } }
-  if(partieLancee) faim();
-  const s=sol(x);
-  if(air){ vy-=19*dt; if(touches.s&&vy<-1.7&&estFait('10d1')) vy=-1.7; y+=vy*dt; if(y<=s){ y=s; air=false; if(vy<-3){ jeter(x,y+.1,.5,9,['#fff','#BFE3F3'],3); blip(150,.07) } vy=0; if(vrille){ if(salto<=1.2){ const gs=(etat.sal=(etat.sal||0)+1)<4; if(gs) etat.f++; $('nF').textContent=soldeFlocons(); bravo(gs?'Salto ! +1 flocon':'Salto !'); jeter(x,y+1.2,.5,26,CS,6); sonSalto(); if(bebes.some(b=>b.la)) setTimeout(()=>piou(4),650) } else { blip(196,.16); blip(147,.24,.1) } vrille=0; salto=0 } } }
-  else { const vs=pente(x)*v; const s2=sol(x+v*dt*2); if(v>5&&vs>1.3&&s2<s+vs*dt*2-.012){ air=true; vy=vs*1.15 } y=s }
-  if(!air&&Math.abs(v)>5.5&&Math.random()<dt*16) jeter(x-Math.sign(v)*.8,y+.05,.4,1,['#fff'],2.2);
-  // flocons, pubs
-  for(const f of flocons) if(!f.pris&&Math.abs(f.x-x)<.62&&Math.abs(f.y-(y+.85))<.95){ f.pris=1; etat.f++; $('nF').textContent=soldeFlocons(); jeter(f.x,f.y,.4,7,['#fff','#F7C3D0'],3); blip(880+Math.random()*200,.09); sauvegarder() }
-  for(const p of pubs) if(!p.ko&&p.a>-.7&&Math.abs(p.x-x)<(estFait('4d1')?4.2:.72)&&y<p.g.position.y+(estFait('4d1')?9:1.25)){ p.ko=1; p.v=-9; etat.p++; $('nP').textContent=etat.p; if(!estFait('4d1')) v*=.72; jeter(p.x,p.g.position.y+1,.5,16,CS,5); blip(240,.1); blip(180,.14,.08); sauvegarder() }
-  const lx=lieu(x); if(partieLancee&&lx!==lieuActuel){ if(lieuActuel>=0&&temps>occupe) bravo(LIEUX[lx]); lieuActuel=lx; jouerAir(lx) }
-  if(i!==etapeIci){ etapeIci=i; if(partieLancee) majPiste() }
+// ---------- 8. Boucle (ce qui se passe à chaque image) ----------
+//
+// L'état de la chouette :
+//   x, y     sa position                 v, vy   sa vitesse (avant, verticale)
+//   air      est-elle en l'air ?          rot     son inclinaison
+//   salto    l'angle qui reste à tourner pendant un salto (0 : pas de salto)
+//   vrille   un salto a été lancé pendant ce saut
+// Et la caméra :
+//   cx, cy   le point qu'elle suit (en retard sur la chouette, pour la douceur)
+//   dx, dy   son décalage                 dist    sa distance
+// Et le temps :
+//   t0       l'instant de l'image précédente    temps   le temps de jeu écoulé
+//   cran     l'image de l'animation « papier » en cours (7 par seconde)
+//   clin     compte à rebours du clin d'œil de la maman
+let x = borne(etat.x, 3, X_ARRIVEE + 1.5), y = sol(x), v = 0, vy = 0, air = false, rot = 0, salto = 0, cx = x, cy = y, dx = 0, dy = 0, dist = 18, t0 = 0, temps = 0, cran = 0, clin = 2, vrille = 0;
+
+// La vraie fonction aller() : téléporte la chouette juste avant l'étape i
+// (-1 : au départ, et on oublie les étapes visitées), dans un nuage de neige.
+aller = i => {
+  lieuActuel = -1;
+  x = i < 0 ? 5 : xEtape(i) - .9;
+  y = sol(x);
+  v = vy = 0;
+  fermer();
+  derniereFermee = -1;
+  cx = x; cy = y;
+  avanceSeule = false;
+  molette = 0;
+  bloque = true;
+  if (i < 0) etat.vu = {};
+  jeter(x, y + 1, .4, 24, ['#fff', '#BFE3F3'], 5);
+};
+
+// Adapter l'image à la taille de la fenêtre
+function taille() {
+  const w = innerWidth, h = innerHeight;
+  GL.setSize(w, h, false);
+  cam.aspect = w / h;
+  cam.updateProjectionMatrix();
 }
-let reveil=0, pair=0, fige=false, mes={t:0,n:0}, depart=null;   // mes : mesure en cours, depart : qualité et durée d'image avant d'alléger
-function regler3D(n){ niveau=n; GL.setPixelRatio(densite()); const t=n>1?1024:2048; if(sun.shadow.mapSize.x!==t){ sun.shadow.mapSize.set(t,t); if(sun.shadow.map){ sun.shadow.map.dispose(); sun.shadow.map=null } } sun.castShadow=n<3; taille(); try{ localStorage.setItem(CLE_QUALITE,n) }catch(e){} }
-// machine modeste : on allège par paliers jusqu'à retrouver de la fluidité ; si rien n'y fait (écran à 30 Hz, mode éco), on rend la belle image
-function mesurer(ms){ if(fige||ms>250) return; mes.t+=ms; if(++mes.n<8||mes.t<1200) return; const m=mes.t/mes.n; mes={t:0,n:-6};
-  if(m<22.5){ depart=null; return }
-  if(niveau<3){ if(!depart) depart={n:niveau,m}; let k=niveau+1; while(k<2&&Math.min(devicePixelRatio||1,FINESSE[k])===Math.min(devicePixelRatio||1,FINESSE[niveau])) k++; return regler3D(k) }
-  fige=true; if(depart&&m>depart.m*.88) regler3D(depart.n) }
-if(niveau) regler3D(niveau);
-function image(ms){
+addEventListener('resize', taille);
+taille();
+
+// Fin d'un tour : on ramène discrètement tout le monde au début de la
+// piste (un tour en arrière, un tour plus haut). Grâce aux jumeaux, rien
+// ne saute à l'écran. Puis on remet à zéro ce qui doit l'être.
+function boucler() {
+  x -= LONGUEUR_TOUR; y -= DENIVELE_TOUR;
+  for (const p of trace) { p[0] -= LONGUEUR_TOUR; p[1] -= DENIVELE_TOUR; }
+  cx -= LONGUEUR_TOUR; cy -= DENIVELE_TOUR;
+  for (const f of fl) f.x -= LONGUEUR_TOUR;
+  for (const c of cf) { c.x -= LONGUEUR_TOUR; c.y -= DENIVELE_TOUR; }
+
+  // Les pièces reprennent la pose de leur jumeau ; les autres se recouchent
+  for (const p of pieces) {
+    if (p.jumeau) { p.a = p.jumeau.a; p.v = p.jumeau.v; p.jumeau.a = -1.62; p.jumeau.v = 0; }
+    else if (p.x < LONGUEUR_TOUR - 24 && !p.fige) { p.a = -1.62; p.v = 0; }
+    if (p.pub) p.ko = 0;  // les pubs se relèvent (elles reviennent toujours...)
+  }
+  // Les flocons réapparaissent
+  for (const f of flocons) if (f.x < LONGUEUR_TOUR - 24) f.pris = f.jumeau ? f.jumeau.pris : 0;
+  for (const f of flocons) if (f.x > LONGUEUR_TOUR - 24) f.pris = 0;
+
+  // Nouveau tour : les saltos récompensés et les arrêts repartent à zéro,
+  // sauf aux étapes bouclées (et à la ville des géants), où on ne s'arrête plus.
+  etat.sal = 0;
+  etat.tour = (etat.tour || 1) + 1;
+  const geantsVus = etat.vu[HALTE_GEANTS];
+  etat.vu = { [HALTE_GEANTS]: geantsVus };
+  let restantes = 0;
+  for (let i = 0; i < NB_ETAPES; i++) if (etapeBouclee(i)) etat.vu[i] = 1; else { restantes++; delete etat.o['p' + i]; }
+  lieuActuel = 0;
+  bravo(restantes ? `Tour ${etat.tour} ! Je t’arrête là où il reste à faire.` : `Tour ${etat.tour}, tout est fait : profite !`);
+  [392, 494, 587, 784].forEach((f, i) => blip(f, .2, i * .1));
+  sauvegarder();
+}
+
+// Le tas de neige du départ : on ne peut partir à gauche (et faire le
+// tour à l'envers) qu'après avoir atteint l'étape 7 une première fois.
+// MUR : la position du tas, qu'on ne peut pas dépasser.
+const VERROU = 6, tas = plan('tas', 1), MUR = 2.4;
+tas.position.set(-.75, sol(-.75) - .12, .12);
+S.add(tas);
+let cogne = 0;  // pour ne pas répéter le message à chaque choc
+// Une partie déjà avancée (d'avant l'arrivée du tas) est libérée d'office
+if (etat.libre === undefined && ((etat.tour || 1) > 1 || x > xEtape(VERROU) - 3 || etat.vu[VERROU] || ETAPES.some((_, i) => i >= VERROU && etapeBouclee(i)))) etat.libre = 1;
+function deneiger() { etat.libre = 1; sauvegarder(); }  // en silence : le joueur est loin du tas
+
+// Marche arrière au début de la piste : l'inverse de boucler()
+function reculer() {
+  x += LONGUEUR_TOUR; y += DENIVELE_TOUR;
+  for (const p of trace) { p[0] += LONGUEUR_TOUR; p[1] += DENIVELE_TOUR; }
+  cx += LONGUEUR_TOUR; cy += DENIVELE_TOUR;
+  for (const f of fl) f.x += LONGUEUR_TOUR;
+  for (const c of cf) { c.x += LONGUEUR_TOUR; c.y += DENIVELE_TOUR; }
+  // Les pièces de la fin de piste se dressent d'emblée (on arrive au milieu d'elles)
+  for (const p of pieces) if (p.jumeau) { p.jumeau.a = p.a; p.jumeau.v = p.v; }
+    else if (p.x > LONGUEUR_TOUR - 60 && p.x < LONGUEUR_TOUR - 24 && !p.fige && !p.ko) { p.a = 0; p.v = 0; }
+  for (const f of flocons) if (f.jumeau) f.jumeau.pris = f.pris;
+  etat.tour = Math.max(1, (etat.tour || 1) - 1);
+  lieuActuel = lieu(x);
+  sauvegarder();
+}
+
+// Une étape laissée derrière soi sans y toucher, et la famille a faim.
+// Le message ne vient qu'une fois toutes les trois étapes ignorées, et
+// seulement s'il y a des bébés. Personne ne meurt, promis.
+let passe = Math.floor((x - 3.2 - X_DEPART) / ECART_ETAPES);  // la dernière étape dépassée
+let affame = 0;  // à quel bébé c'est le tour d'avoir faim
+let occupe = 0;  // jusqu'à quand le bandeau est occupé (pour ne pas l'écraser par le nom du paysage)
+function faim() {
+  const q = Math.floor((x - 3.2 - X_DEPART) / ECART_ETAPES);
+  if (q === passe) return;
+  const enAvancant = q === passe + 1 && v > 0;
+  passe = q;
+  if (!enAvancant || q < 0 || q > 11 || etapeBouclee(q)) return;
+  if (++sautees % 3) return;
+  const nes = bebesNes();
+  if (!nes.length) return;
+  const i = nes[affame++ % nes.length], b = bebes.find(b => b.i === i), nom = prenomDuBebe(i);
+  bravo(`Attention, ${nom||'ton bébé'} va mourir de faim si tu ne remplis pas les étapes !`, 4200);
+  occupe = temps + 3.8;
+  if (b) b.hop = 1;
+  [988, 784, 587].forEach((f, k) => blip(f, .16, k * .15));
+}
+
+// Un petit pas de physique (dt : au plus 1/90 de seconde)
+function pas(dt) {
+  // 1. La direction voulue : les touches, sinon la molette, sinon l'avance automatique
+  let ac = 0;
+  const dir = (touches.d - touches.g) || (Math.abs(molette) > .3 ? Math.sign(molette) : 0) || (avanceSeule ? 1 : 0);
+  if (partieLancee && !bloque) ac = dir * (air ? 7 : enLuge ? 18 : 15);  // la luge accélère mieux
+  molette *= Math.pow(.05, dt);  // l'élan de la molette s'éteint vite
+
+  // 2. La pente pousse dans les descentes (sauf à l'arrêt complet : on ne glisse pas tout seul)
+  if (!air) ac += -pente(x) * 5 * (Math.abs(v) > .4 || dir ? 1 : 0);
+
+  // 3. La vitesse : accélération, frottement (fort quand on lâche tout), limites
+  v += ac * dt;
+  v *= Math.pow(dir && !bloque ? .42 : .045, dt);
+  if (air && !dir) v *= 1;  // (en l'air, pas de frottement de plus)
+  v = borne(v, -7.5, enLuge ? 14 : 10.5);
+  if (Math.abs(v) < .05 && !dir) v = 0;
+
+  // 4. Arrêt à chaque nouvelle halte. cible : là où on s'arrête.
+  const i = Math.round((x - X_DEPART) / ECART_ETAPES), sx = xEtape(i);
+  const id = x > X_GEANTS - 6 && x < X_GEANTS + 3 ? HALTE_GEANTS : i;
+  const cible = id === HALTE_GEANTS ? X_GEANTS : i >= 0 && i <= NB_ETAPES ? sx - .9 : 1e9;
+  if (partieLancee && i >= 0 && i <= NB_ETAPES && !etat.vu[id] && v > 0 && x < cible + .4) {
+    // Une halte pas encore vue : on freine en approchant, on s'arrête, la carte s'ouvre
+    const reste = cible - x;
+    if (reste < 5) v = Math.min(v, Math.max(.0, reste * 2.4) + .25);
+    if (reste < .12) { etat.vu[id] = 1; v = 0; avanceSeule = false; bloque = true; molette = 0; ouvrir(id); sauvegarder(); }
+  }
+  else if (partieLancee && carteOuverte < 90) {
+    // Une halte déjà vue : la carte s'ouvre si on passe lentement devant, et se ferme quand on s'éloigne
+    const pres = i >= 0 && i <= NB_ETAPES && Math.abs(x - cible) < 2.4;
+    if (pres && derniereFermee !== id && Math.abs(v) < 2 && carteOuverte !== id) ouvrir(id);
+    if (!pres && carteOuverte >= 0) {
+      const s = carteOuverte;
+      fermer();
+      // Partie sans rien cocher : la chouette le note comme une promesse
+      if (s < 12 && !nbGestesFaits(s) && !etat.o['p' + s]) {
+        etat.j[s] = 1;
+        etat.o['p' + s] = 1;
+        pancarte(s);
+        if (!bebesNes().length) bravo('Je te vois filer sans rien faire.');
+      }
+    }
+    if (!pres) derniereFermee = -1;
+  }
+  if (partieLancee && carteOuverte >= 90 && Math.abs(v) > 2) fermer();  // vestiaire, liste ou infos : fermés si on file
+
+  // 5. Avancer, et buter contre le tas de neige tant qu'il est là
+  x += v * dt;
+  cogne -= dt;
+  if (!etat.libre) {
+    if (Math.abs(x - xEtape(VERROU) + .9) < 1.2) deneiger();
+    else if (x < MUR) {
+      x = MUR;
+      if (v < -1) {  // choc : petit rebond et gerbe de neige
+        jeter(x - 1.3, y + .9, .5, 16, ['#fff', '#BFE3F3'], 4);
+        blip(130, .1); blip(98, .16, .05);
+        v = Math.min(2.2, -v * .45);
+      } else v = Math.max(0, v);
+      if (cogne <= 0) { cogne = 5; bravo('Trop de neige par ici ! La piste part à droite.'); }
+    }
+  }
+  if (x > LONGUEUR_TOUR + 4) { etat.libre = 1; boucler(); } else if (x < 1.6 && etat.libre) reculer();
+
+  // 6. Sauter. Au sol : un saut, plus haut si on arrive vite sur une bosse.
+  // En l'air, assez haut : un salto.
+  if (saut > 0) {
+    saut -= dt;
+    if (partieLancee && !air) { vy = 7.6 + Math.max(0, pente(x) * v) * .6; air = true; y += .02; saut = 0; blip(430, .12); blip(620, .1, .05); }
+    else if (partieLancee && air && !salto && y - sol(x) > .55) { salto = 6.2832; vrille = 1; saut = 0; blip(880, .14); }  // 6,2832 = un tour complet (2π)
+  }
+  if (partieLancee) faim();
+
+  // 7. En l'air : la gravité (la cape freine la chute si on garde Espace
+  // appuyé) et l'atterrissage. Un salto réussi (presque fini à l'arrivée)
+  // rapporte 1 flocon, trois fois par tour au plus.
+  const s = sol(x);
+  if (air) {
+    vy -= 19 * dt;
+    if (touches.s && vy < -1.7 && estFait('10d1')) vy = -1.7;
+    y += vy * dt;
+    if (y <= s) {
+      y = s;
+      air = false;
+      if (vy < -3) { jeter(x, y + .1, .5, 9, ['#fff', '#BFE3F3'], 3); blip(150, .07); }
+      vy = 0;
+      if (vrille) {
+        if (salto <= 1.2) {
+          const gagne = (etat.sal = (etat.sal || 0) + 1) < 4;
+          if (gagne) etat.f++;
+          $('nF').textContent = soldeFlocons();
+          bravo(gagne ? 'Salto ! +1 flocon' : 'Salto !');
+          jeter(x, y + 1.2, .5, 26, CS, 6);
+          sonSalto();
+          if (bebes.some(b => b.la)) setTimeout(() => piou(4), 650);
+        } else { blip(196, .16); blip(147, .24, .1); }  // salto raté : « bonk »
+        vrille = 0;
+        salto = 0;
+      }
+    }
+  }
+  else {
+    // Au sol : on décolle tout seul si on passe vite le haut d'une bosse
+    const vs = pente(x) * v;
+    const s2 = sol(x + v * dt * 2);
+    if (v > 5 && vs > 1.3 && s2 < s + vs * dt * 2 - .012) { air = true; vy = vs * 1.15; }
+    y = s;
+  }
+  // De la poudreuse derrière soi, à grande vitesse
+  if (!air && Math.abs(v) > 5.5 && Math.random() < dt * 16) jeter(x - Math.sign(v) * .8, y + .05, .4, 1, ['#fff'], 2.2);
+
+  // 8. Attraper les flocons, renverser les pubs. Avec le masque anti-pub,
+  // les pubs tombent de loin (4,2 m au lieu de 0,72) et ne ralentissent plus.
+  for (const f of flocons) if (!f.pris && Math.abs(f.x - x) < .62 && Math.abs(f.y - (y + .85)) < .95) {
+    f.pris = 1;
+    etat.f++;
+    $('nF').textContent = soldeFlocons();
+    jeter(f.x, f.y, .4, 7, ['#fff', '#F7C3D0'], 3);
+    blip(880 + Math.random() * 200, .09);
+    sauvegarder();
+  }
+  for (const p of pubs) if (!p.ko && p.a > -.7 && Math.abs(p.x - x) < (estFait('4d1') ? 4.2 : .72) && y < p.g.position.y + (estFait('4d1') ? 9 : 1.25)) {
+    p.ko = 1;
+    p.v = -9;
+    etat.p++;
+    $('nP').textContent = etat.p;
+    if (!estFait('4d1')) v *= .72;
+    jeter(p.x, p.g.position.y + 1, .5, 16, CS, 5);
+    blip(240, .1); blip(180, .14, .08);
+    sauvegarder();
+  }
+
+  // 9. Nouveau paysage : son nom s'affiche, et sa musique commence
+  const lx = lieu(x);
+  if (partieLancee && lx !== lieuActuel) {
+    if (lieuActuel >= 0 && temps > occupe) bravo(LIEUX[lx]);
+    lieuActuel = lx;
+    jouerAir(lx);
+  }
+  if (i !== etapeIci) { etapeIci = i; if (partieLancee) majPiste(); }
+}
+
+// La qualité qui s'adapte à la machine
+let reveil = 0;     // jusqu'à quand garder 60 images par seconde (après une fête, par exemple)
+let pair = 0;       // compteur d'images, pour ne recalculer les ombres qu'une fois sur deux
+let fige = false;   // la qualité est décidée : on ne mesure plus
+let mes = { t: 0, n: 0 };  // la mesure en cours : temps total et nombre d'images
+let depart = null;  // la qualité et la durée d'image avant d'alléger
+
+// Applique le niveau de qualité n : moins de pixels, des ombres plus
+// grossières (niveau 2), puis plus d'ombres du tout (niveau 3).
+function regler3D(n) {
+  niveau = n;
+  GL.setPixelRatio(densite());
+  const t = n > 1 ? 1024 : 2048;
+  if (sun.shadow.mapSize.x !== t) {
+    sun.shadow.mapSize.set(t, t);
+    if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
+  }
+  sun.castShadow = n < 3;
+  taille();
+  try { localStorage.setItem(CLE_QUALITE, n); } catch (e) {}
+}
+
+// Machine modeste : on allège par paliers jusqu'à retrouver de la fluidité
+// (une image en moins de 22,5 ms, soit environ 45 images par seconde).
+// Si rien n'y fait (écran à 30 Hz, mode économie d'énergie), c'est que la
+// machine n'y est pour rien : on rend la belle image.
+function mesurer(ms) {
+  if (fige || ms > 250) return;  // une image de plus de 250 ms : un onglet en pause, pas une mesure
+  mes.t += ms;
+  if (++mes.n < 8 || mes.t < 1200) return;  // mesurer au moins 8 images et 1,2 seconde
+  const m = mes.t / mes.n;
+  mes = { t: 0, n: -6 };  // on ignore les 6 images suivantes, le temps que le changement prenne effet
+  if (m < 22.5) { depart = null; return; }
+  if (niveau < 3) {
+    if (!depart) depart = { n: niveau, m };
+    // Sauter les niveaux qui ne changeraient rien sur cet écran
+    let k = niveau + 1;
+    while (k < 2 && Math.min(devicePixelRatio || 1, FINESSE[k]) === Math.min(devicePixelRatio || 1, FINESSE[niveau])) k++;
+    return regler3D(k);
+  }
+  fige = true;
+  if (depart && m > depart.m * .88) regler3D(depart.n);  // pas mieux qu'au départ : on revient en arrière
+}
+if (niveau) regler3D(niveau);
+
+// Appelée par le navigateur avant chaque rafraîchissement de l'écran
+function image(ms) {
   requestAnimationFrame(image);
-  // à l'arrêt, 30 images par seconde suffisent : la batterie dit merci
-  const repos=Math.abs(v)<.05&&!air&&!salto&&Math.abs(vire)===1&&temps>reveil; if(repos&&ms-t0<30) return;
-  const brut=ms-t0; t0=ms; if(!repos&&partieLancee&&mes.n<0){ mes.n++; mes.t=0 } else if(!repos&&partieLancee) mesurer(brut);
-  avancer(Math.min(.05,brut/1000||0));
+  // À l'arrêt, 30 images par seconde suffisent : la batterie dit merci
+  const repos = Math.abs(v) < .05 && !air && !salto && Math.abs(vire) === 1 && temps > reveil;
+  if (repos && ms - t0 < 30) return;
+  const brut = ms - t0;
+  t0 = ms;
+  if (!repos && partieLancee && mes.n < 0) { mes.n++; mes.t = 0; }
+  else if (!repos && partieLancee) mesurer(brut);
+  avancer(Math.min(.05, brut / 1000 || 0));  // jamais plus de 50 ms d'un coup, même après une pause
 }
-const outil=new THREE.Object3D();
-function avancer(dt,muet){
-  temps+=dt; for(let r=dt;r>1e-5;r-=1/90) pas(Math.min(r,1/90)); etat.x=x;
-  // papier animé image par image, comme un petit film
-  const c8=moinsDeMouvement?0:Math.floor(temps*7); const change=c8!==cran; cran=c8;
-  for(const p of pieces){ const d=p.x-cx; if(d<-28||d>30){ p.g.visible=false; continue } p.g.visible=true; if(p.fige) continue;
-    const but=p.ko?-1.56:(d<p.seuil?0:-1.62); if(moinsDeMouvement) p.a=but; else { p.v+=((but-p.a)*p.raide-p.v*7.5)*dt; p.a+=p.v*dt; if(p.a<-1.62){ p.a=-1.62; p.v*=-.25 } } p.g.rotation.x=p.a; p.m.visible=p.a>-1.55||p.ko;
-    if(change){ p.b=Math.sin(c8*1.7+p.ph*5)*.011; p.m.rotation.z=p.b } }
-  for(const m of ciel){ m.m.visible=Math.abs(m.x-cx)<28; if(change) m.m.position.y=m.y+Math.sin(c8*.13+m.ph)*.12 }
-  for(const k of cabines){ if(!moinsDeMouvement) k.x=(k.x+dt*.7)%LONGUEUR_TOUR; const X=cx+((k.x-cx+LONGUEUR_TOUR*1.5)%LONGUEUR_TOUR+LONGUEUR_TOUR)%LONGUEUR_TOUR-LONGUEUR_TOUR/2; k.m.position.set(X,hauteurCable(X)-k.m.userData.h+.1,-3.5); k.m.rotation.z=moinsDeMouvement?0:Math.sin(temps*1.1+k.ph)*.03; k.m.visible=Math.abs(X-cx)<27&&lieu(X)!==5 }
-  for(const r of roues){ r.m.visible=Math.abs(r.x-cx)<30; if(!moinsDeMouvement) r.m.rotation.z=-temps*.22 }
-  for(const t of trains){ if(!moinsDeMouvement) t.x+=dt*2.1; if(t.x>t.b) t.x=t.a; const u=borne(Math.min(t.x-t.a,t.b-t.x)/2,.001,1); t.m.scale.setScalar(u); t.m.position.set(t.x,sol(t.x)+.02+(change?0:.0),-4.85); t.m.rotation.z=Math.atan(pente(t.x)); t.m.visible=Math.abs(t.x-cx)<28 }
-  for(const f of flocons){ f.m.visible=!f.pris&&Math.abs(f.x-cx)<20; if(f.m.visible){ f.m.rotation.z=moinsDeMouvement?0:temps*.6+f.ph; f.m.position.y=f.y+(moinsDeMouvement?0:Math.sin(temps*2+f.ph)*.08) } }
-  // chouette
-  H.position.set(x,y+.04,.3); const s0=H.userData.s||1; let ang=air?borne(vy*.045,-.35,.35)*s0:Math.atan(pente(x)); if(salto>0){ salto=Math.max(0,salto-dt*9.5); } rot+=(ang-rot)*Math.min(1,dt*12); const tour=rot+(salto?(6.2832-salto)*s0:0); H.rotation.z=tour; if(salto){ H.position.x+=.85*Math.sin(tour); H.position.y+=.85*(1-Math.cos(tour)) }
-  const vit=Math.abs(v)/9; corps.rotation.z=-borne(Math.abs(v)*.022,0,.2); corps.scale.y=1+(air?.05:-.03*vit+(moinsDeMouvement?0:Math.sin(temps*2.2)*.012)); corps.position.y=enLuge?.4:0; cape.rotation.z=lerp(-.12,-.95,air?1:Math.min(1,vit*1.2))+(moinsDeMouvement?0:Math.sin(temps*8)*.06); masque.visible=estFait('4d1');
-  const sens=carteOuverte>=0?1:v<-.4?-1:v>.4?1:H.userData.s||1; H.userData.s=sens; H.scale.x+=(sens-H.scale.x)*Math.min(1,dt*14); if(Math.abs(H.scale.x)<.05) H.scale.x=.05*sens;
-  ech.rotation.z=(moinsDeMouvement?0:Math.sin(temps*9)*(.06+.12*vit))+lerp(1.05,.1,Math.min(1,vit*1.5)); const pou=!air&&vit>.15&&vit<.85?Math.sin(temps*7):0; bA.rotation.z=-.12-.5*vit+pou*.35; bB.rotation.z=-.2-.55*vit+pou*.35;
-  clin-=dt; if(clin<0) clin=2+Math.random()*3; dodo.visible=clin<.13; hib.visible=!dodo.visible;
-  famille(dt); tas.visible=!etat.libre;
-  // confettis, neige
-  const o=outil; cf.forEach((c,i)=>{ if(c.v){ c.b-=8*dt; c.a*=.985; c.x+=c.a*dt; c.y+=Math.max(c.b,-2.2)*dt; c.z+=c.c*dt; c.r+=dt*6; if(c.y<sol(c.x)-.02) c.v=0; o.position.set(c.x,c.y,c.z); o.rotation.set(c.r,c.r*.7,c.r*.4); o.scale.setScalar(1) } else o.scale.setScalar(0); o.updateMatrix(); conf.setMatrixAt(i,o.matrix) }); conf.instanceMatrix.needsUpdate=true;
-  if(nNeige){ o.rotation.set(0,0,0); fl.forEach((f,i)=>{ f.y-=dt*f.s*.9; f.x+=dt*(Math.sin(temps+f.p)*.3-.2); if(f.y<-5.5) f.y+=17; const px=((f.x-cx+20)%40+40)%40-20+cx; o.position.set(px,cy+f.y+2,f.z); o.scale.setScalar(f.s); o.updateMatrix(); neige.setMatrixAt(i,o.matrix) }); neige.instanceMatrix.needsUpdate=true }
-  // caméra
-  const w=innerWidth,h=innerHeight, haut=w<=820||w<h, tan=Math.tan(17*Math.PI/180); const but=haut?Math.max(carteOuverte>=0||!partieLancee?20:15,Math.min(31,9.6/(2*tan*w/h))):18; dist+=(but-dist)*Math.min(1,dt*3); const ppu=h/(2*tan*dist);
-  let ox=partieLancee?(haut?.35:luges[1].g.visible?1.2:2.1)*Math.sin(vire*Math.PI/2):(haut?0:-w*.17/ppu+0), oy=0; if(carteOuverte>=0){ if(haut){ ox=1.0; oy=-h*.315/ppu } else ox=.75+Math.min(500,w*.46)/2/ppu } else if(!partieLancee&&haut) oy=-h*.475/ppu;
-  const e=moinsDeMouvement?1:Math.min(1,dt*3.4); dx+=(ox+borne(v*.16,-1,1.3)-dx)*e; dy+=(oy-dy)*e; cx+=(x-cx)*Math.min(1,dt*9); cy+=(y-cy)*Math.min(1,dt*(air?3:6));
-  const px=cx+dx, py=cy+dy+2.55; cam.position.set(px,py+1.0,dist); cam.lookAt(px+borne(v*.03,-.3,.3),py-.1,0);
-  mur.position.set(px,py,-6.4); { const q=cx+2; let l=rang(q-7), m=rang(q+7), t=0; if(l!==m) t=doux((q-(BORD[l]-7))/14); l%=8; m%=8; teinte.copy(CIEL[l]).lerp(CIEL[m],t); mur.material.color.copy(teinte); S.background.copy(teinte); amb.color.copy(LUM[l]).lerp(LUM[m],t) } murT.offset.set((px/4)%1,(py/4)%1);
-  sun.position.set(cx+dx-8,cy+13,17); sun.target.position.set(cx+dx,cy+1.5,-1); sun.target.updateMatrixWorld();
-  // fondu d'entrée doux, fondu de sortie plus long ; en l'air, la glisse s'éteint
-  if(musique) musique.gain.setTargetAtTime(carteOuverte>=0?.5:.8,audio.currentTime,.4);
-  if(glisse){ const c=air||vit<.05?0:Math.min(1.3,vit)*.06; glisse.g.setTargetAtTime(c,audio.currentTime,c>glisse.g.value?.18:air?.1:.4); glisse.f.setTargetAtTime(900+vit*1700,audio.currentTime,.2) }
-  if(!muet){ if(++pair%2||pair<4) GL.shadowMap.needsUpdate=true; GL.render(S,cam) }
+
+const outil = new THREE.Object3D();  // un objet de travail pour calculer la position des instances
+
+// Fait avancer le monde de dt secondes, puis dessine l'image.
+// muet : calculer sans dessiner (utile aux tests).
+function avancer(dt, muet) {
+  temps += dt;
+  for (let r = dt; r > 1e-5; r -= 1 / 90) pas(Math.min(r, 1 / 90));  // la physique par petits pas, pour rester précise
+  etat.x = x;
+
+  // Le papier est animé image par image, comme un petit film : 7 images
+  // par seconde, pas plus. « change » dit si on passe à l'image suivante.
+  const c8 = moinsDeMouvement ? 0 : Math.floor(temps * 7);
+  const change = c8 !== cran;
+  cran = c8;
+
+  // Les pièces sur charnière : un ressort les relève quand on approche
+  // (angle 0 : debout ; -1,62 : couchée). Trop loin, elles sont cachées.
+  for (const p of pieces) {
+    const d = p.x - cx;
+    if (d < -28 || d > 30) { p.g.visible = false; continue; }
+    p.g.visible = true;
+    if (p.fige) continue;
+    const but = p.ko ? -1.56 : (d < p.seuil ? 0 : -1.62);
+    if (moinsDeMouvement) p.a = but;
+    else {
+      p.v += ((but - p.a) * p.raide - p.v * 7.5) * dt;  // un ressort amorti
+      p.a += p.v * dt;
+      if (p.a < -1.62) { p.a = -1.62; p.v *= -.25; }    // petit rebond sur le sol
+    }
+    p.g.rotation.x = p.a;
+    p.m.visible = p.a > -1.55 || p.ko;
+    if (change) { p.b = Math.sin(c8 * 1.7 + p.ph * 5) * .011; p.m.rotation.z = p.b; }  // léger tremblé de papier
+  }
+  for (const m of ciel) {
+    m.m.visible = Math.abs(m.x - cx) < 28;
+    if (change) m.m.position.y = m.y + Math.sin(c8 * .13 + m.ph) * .12;
+  }
+  // Les télécabines avancent sur leur câble, et tournent en boucle autour de la caméra
+  for (const k of cabines) {
+    if (!moinsDeMouvement) k.x = (k.x + dt * .7) % LONGUEUR_TOUR;
+    const X = cx + ((k.x - cx + LONGUEUR_TOUR * 1.5) % LONGUEUR_TOUR + LONGUEUR_TOUR) % LONGUEUR_TOUR - LONGUEUR_TOUR / 2;
+    k.m.position.set(X, hauteurCable(X) - k.m.userData.h + .1, -3.5);
+    k.m.rotation.z = moinsDeMouvement ? 0 : Math.sin(temps * 1.1 + k.ph) * .03;
+    k.m.visible = Math.abs(X - cx) < 27 && lieu(X) !== 5;  // pas de télécabine dans la grotte
+  }
+  for (const r of roues) {
+    r.m.visible = Math.abs(r.x - cx) < 30;
+    if (!moinsDeMouvement) r.m.rotation.z = -temps * .22;
+  }
+  // Le train : il grandit en sortant de son tunnel et rapetisse en y rentrant
+  for (const t of trains) {
+    if (!moinsDeMouvement) t.x += dt * 2.1;
+    if (t.x > t.b) t.x = t.a;
+    const u = borne(Math.min(t.x - t.a, t.b - t.x) / 2, .001, 1);
+    t.m.scale.setScalar(u);
+    t.m.position.set(t.x, sol(t.x) + .02 + (change ? 0 : .0), -4.85);
+    t.m.rotation.z = Math.atan(pente(t.x));
+    t.m.visible = Math.abs(t.x - cx) < 28;
+  }
+  for (const f of flocons) {
+    f.m.visible = !f.pris && Math.abs(f.x - cx) < 20;
+    if (f.m.visible) {
+      f.m.rotation.z = moinsDeMouvement ? 0 : temps * .6 + f.ph;
+      f.m.position.y = f.y + (moinsDeMouvement ? 0 : Math.sin(temps * 2 + f.ph) * .08);
+    }
+  }
+
+  // La chouette : position, inclinaison (la pente, ou le nez en l'air
+  // pendant un saut), et le salto qui la fait tourner autour de son centre.
+  H.position.set(x, y + .04, .3);
+  const s0 = H.userData.s || 1;
+  let ang = air ? borne(vy * .045, -.35, .35) * s0 : Math.atan(pente(x));
+  if (salto > 0) { salto = Math.max(0, salto - dt * 9.5); }
+  rot += (ang - rot) * Math.min(1, dt * 12);
+  const tour = rot + (salto ? (6.2832 - salto) * s0 : 0);
+  H.rotation.z = tour;
+  if (salto) { H.position.x += .85 * Math.sin(tour); H.position.y += .85 * (1 - Math.cos(tour)); }
+
+  // Le corps se penche avec la vitesse et respire un peu ; la cape flotte
+  const vit = Math.abs(v) / 9;
+  corps.rotation.z = -borne(Math.abs(v) * .022, 0, .2);
+  corps.scale.y = 1 + (air ? .05 : -.03 * vit + (moinsDeMouvement ? 0 : Math.sin(temps * 2.2) * .012));
+  corps.position.y = enLuge ? .4 : 0;
+  cape.rotation.z = lerp(-.12, -.95, air ? 1 : Math.min(1, vit * 1.2)) + (moinsDeMouvement ? 0 : Math.sin(temps * 8) * .06);
+  masque.visible = estFait('4d1');
+
+  // Le sens : la chouette se retourne (en s'aplatissant) quand elle change de direction
+  const sens = carteOuverte >= 0 ? 1 : v < -.4 ? -1 : v > .4 ? 1 : H.userData.s || 1;
+  H.userData.s = sens;
+  H.scale.x += (sens - H.scale.x) * Math.min(1, dt * 14);
+  if (Math.abs(H.scale.x) < .05) H.scale.x = .05 * sens;
+
+  // L'écharpe flotte au vent, les bâtons poussent quand on avance à vitesse moyenne
+  ech.rotation.z = (moinsDeMouvement ? 0 : Math.sin(temps * 9) * (.06 + .12 * vit)) + lerp(1.05, .1, Math.min(1, vit * 1.5));
+  const pousse = !air && vit > .15 && vit < .85 ? Math.sin(temps * 7) : 0;
+  bA.rotation.z = -.12 - .5 * vit + pousse * .35;
+  bB.rotation.z = -.2 - .55 * vit + pousse * .35;
+
+  // Clin d'œil de la maman
+  clin -= dt;
+  if (clin < 0) clin = 2 + Math.random() * 3;
+  dodo.visible = clin < .13;
+  hib.visible = !dodo.visible;
+
+  famille(dt);
+  tas.visible = !etat.libre;
+
+  // Les confettis tombent en tournoyant ; ceux qui touchent le sol disparaissent (taille 0)
+  const o = outil;
+  cf.forEach((c, i) => {
+    if (c.v) {
+      c.b -= 8 * dt;     // gravité
+      c.a *= .985;       // frottement de l'air
+      c.x += c.a * dt;
+      c.y += Math.max(c.b, -2.2) * dt;
+      c.z += c.c * dt;
+      c.r += dt * 6;
+      if (c.y < sol(c.x) - .02) c.v = 0;
+      o.position.set(c.x, c.y, c.z);
+      o.rotation.set(c.r, c.r * .7, c.r * .4);
+      o.scale.setScalar(1);
+    } else o.scale.setScalar(0);
+    o.updateMatrix();
+    conf.setMatrixAt(i, o.matrix);
+  });
+  conf.instanceMatrix.needsUpdate = true;
+
+  // La neige tombe, dérive, et remonte en haut quand elle sort de l'écran.
+  // Elle tourne en boucle sur 40 m autour de la caméra.
+  if (nNeige) {
+    o.rotation.set(0, 0, 0);
+    fl.forEach((f, i) => {
+      f.y -= dt * f.s * .9;
+      f.x += dt * (Math.sin(temps + f.p) * .3 - .2);
+      if (f.y < -5.5) f.y += 17;
+      const px = ((f.x - cx + 20) % 40 + 40) % 40 - 20 + cx;
+      o.position.set(px, cy + f.y + 2, f.z);
+      o.scale.setScalar(f.s);
+      o.updateMatrix();
+      neige.setMatrixAt(i, o.matrix);
+    });
+    neige.instanceMatrix.needsUpdate = true;
+  }
+
+  // La caméra. Sur un écran étroit (téléphone, ou fenêtre en hauteur), elle
+  // recule pour tout montrer ; quand une carte est ouverte, elle se décale
+  // pour laisser voir la chouette à côté de la carte. ppu : pixels par mètre.
+  const w = innerWidth, h = innerHeight, haut = w <= 820 || w < h, tan = Math.tan(17 * Math.PI / 180);
+  const but = haut ? Math.max(carteOuverte >= 0 || !partieLancee ? 20 : 15, Math.min(31, 9.6 / (2 * tan * w / h))) : 18;
+  dist += (but - dist) * Math.min(1, dt * 3);
+  const ppu = h / (2 * tan * dist);
+  let ox = partieLancee ? (haut ? .35 : luges[1].g.visible ? 1.2 : 2.1) * Math.sin(vire * Math.PI / 2) : (haut ? 0 : -w * .17 / ppu + 0), oy = 0;
+  if (carteOuverte >= 0) {
+    if (haut) { ox = 1.0; oy = -h * .315 / ppu; }
+    else ox = .75 + Math.min(500, w * .46) / 2 / ppu;
+  } else if (!partieLancee && haut) oy = -h * .475 / ppu;
+  // La caméra rejoint sa cible en douceur, et regarde un peu devant quand on va vite
+  const e = moinsDeMouvement ? 1 : Math.min(1, dt * 3.4);
+  dx += (ox + borne(v * .16, -1, 1.3) - dx) * e;
+  dy += (oy - dy) * e;
+  cx += (x - cx) * Math.min(1, dt * 9);
+  cy += (y - cy) * Math.min(1, dt * (air ? 3 : 6));
+  const px = cx + dx, py = cy + dy + 2.55;
+  cam.position.set(px, py + 1.0, dist);
+  cam.lookAt(px + borne(v * .03, -.3, .3), py - .1, 0);
+
+  // Le mur du fond suit la caméra ; sa couleur et celle de la lumière
+  // passent d'un paysage à l'autre sur 14 m.
+  mur.position.set(px, py, -6.4);
+  {
+    const q = cx + 2;
+    let l = rang(q - 7), m = rang(q + 7), t = 0;
+    if (l !== m) t = doux((q - (BORD[l] - 7)) / 14);
+    l %= 8;
+    m %= 8;
+    teinte.copy(CIEL[l]).lerp(CIEL[m], t);
+    mur.material.color.copy(teinte);
+    S.background.copy(teinte);
+    amb.color.copy(LUM[l]).lerp(LUM[m], t);
+  }
+  murT.offset.set((px / 4) % 1, (py / 4) % 1);  // les carreaux défilent avec la caméra
+  sun.position.set(cx + dx - 8, cy + 13, 17);
+  sun.target.position.set(cx + dx, cy + 1.5, -1);
+  sun.target.updateMatrixWorld();
+
+  // Le son suit l'image : musique plus douce quand une carte est ouverte ;
+  // la glisse monte avec la vitesse (fondu d'entrée court, de sortie plus
+  // long), et s'éteint en l'air.
+  if (musique) musique.gain.setTargetAtTime(carteOuverte >= 0 ? .5 : .8, audio.currentTime, .4);
+  if (glisse) {
+    const c = air || vit < .05 ? 0 : Math.min(1.3, vit) * .06;
+    glisse.g.setTargetAtTime(c, audio.currentTime, c > glisse.g.value ? .18 : air ? .1 : .4);
+    glisse.f.setTargetAtTime(900 + vit * 1700, audio.currentTime, .2);
+  }
+
+  // Dessiner. Les ombres ne sont recalculées qu'une image sur deux (et
+  // aux 4 premières) : ça ne se voit pas, et ça soulage la carte graphique.
+  if (!muet) {
+    if (++pair % 2 || pair < 4) GL.shadowMap.needsUpdate = true;
+    GL.render(S, cam);
+  }
 }
-$('jeu').addEventListener('webglcontextlost',e=>e.preventDefault()); $('jeu').addEventListener('webglcontextrestored',()=>{ sauvegarder(); location.reload() });
-window.__jeu={GL,S,niv:()=>[niveau,GL.getPixelRatio(),fige],mesurer,avancer,L:LONGUEUR_TOUR,sol,get x(){return x},T:touches,aller,poser:v0=>{x=v0;y=sol(x);cx=x;cy=y},v:()=>v};
-{ const loin=t=>t.xs.length?Math.min(...t.xs.map(X=>Math.abs(X-x))):0, vite=file.filter(t=>loin(t)<36), reste=file.filter(t=>!vite.includes(t)); lance=true;
-  const pause=()=>new Promise(ok=>window.requestIdleCallback?requestIdleCallback(ok,{timeout:120}):setTimeout(ok,30));
-  Promise.all(vite.map(t=>t.faire())).then(async()=>{ if(!location.hash.includes('test')){ avancer(.001); requestAnimationFrame(ms=>{ t0=ms; image(ms); signalerPret() }) } else signalerPret();
-    while(reste.length){ await pause(); let k=0; for(let i=1;i<reste.length;i++) if(loin(reste[i])<loin(reste[k])) k=i; await reste.splice(k,1)[0].faire() } document.body.dataset.complet=1 }) }
+
+// La carte graphique peut « perdre » l'image (pilote qui plante, mise en
+// veille) : on sauvegarde et on recharge la page.
+$('jeu').addEventListener('webglcontextlost', e => e.preventDefault());
+$('jeu').addEventListener('webglcontextrestored', () => { sauvegarder(); location.reload(); });
+
+// Une porte d'entrée pour les scripts de test (jeu/e5.py, e7.py...)
+window.__jeu = { GL, S, niv: () => [niveau, GL.getPixelRatio(), fige], mesurer, avancer, L: LONGUEUR_TOUR, sol, get x() { return x; }, T: touches, aller, poser: v0 => { x = v0; y = sol(x); cx = x; cy = y; }, v: () => v };
+
+// Fabriquer les découpes : d'abord celles à moins de 36 m de la chouette
+// (on attend qu'elles soient prêtes pour lancer le jeu), puis les autres,
+// de la plus proche à la plus lointaine, quand le navigateur a un moment libre.
+{
+  const loin = t => t.xs.length ? Math.min(...t.xs.map(X => Math.abs(X - x))) : 0;
+  const vite = file.filter(t => loin(t) < 36), reste = file.filter(t => !vite.includes(t));
+  lance = true;
+  const pause = () => new Promise(ok => window.requestIdleCallback ? requestIdleCallback(ok, { timeout: 120 }) : setTimeout(ok, 30));
+  Promise.all(vite.map(t => t.faire())).then(async () => {
+    // En mode test (#test dans l'adresse), les tests font avancer le temps eux-mêmes
+    if (!location.hash.includes('test')) { avancer(.001); requestAnimationFrame(ms => { t0 = ms; image(ms); signalerPret(); }); } else signalerPret();
+    while (reste.length) {
+      await pause();
+      let k = 0;
+      for (let i = 1; i < reste.length; i++) if (loin(reste[i]) < loin(reste[k])) k = i;
+      await reste.splice(k, 1)[0].faire();
+    }
+    document.body.dataset.complet = 1;
+  });
 }
-setInterval(()=>{ if(!document.hidden) sauvegarder() },4000);
-// jeu ouvert dans deux onglets : celui qui dort reprend la partie de l'autre, au lieu de l'écraser
-addEventListener('storage',e=>{ if(e.key!==CLE_SAUVEGARDE||!e.newValue||!document.hidden) return; try{ const X=etat.x; etat=Object.assign(partieVierge(),JSON.parse(e.newValue)); etat.x=X; if(partieLancee){ fermer(); majPiste(); equiper(); for(let i=0;i<NB_ETAPES;i++) pancarte(i) } }catch(_){} });
- addEventListener('pagehide',sauvegarder);
-window.claude?.hot?.snapshot?.(()=>({etat,joue:partieLancee}));
+}  // fin de monde()
+
+// Sauvegarde automatique toutes les 4 secondes, et en quittant la page
+setInterval(() => { if (!document.hidden) sauvegarder(); }, 4000);
+
+// Jeu ouvert dans deux onglets : celui qui dort reprend la partie de
+// l'autre, au lieu de l'écraser. (On garde juste sa position sur la piste.)
+addEventListener('storage', e => {
+  if (e.key !== CLE_SAUVEGARDE || !e.newValue || !document.hidden) return;
+  try {
+    const X = etat.x;
+    etat = Object.assign(partieVierge(), JSON.parse(e.newValue));
+    etat.x = X;
+    if (partieLancee) { fermer(); majPiste(); equiper(); for (let i = 0; i < NB_ETAPES; i++) pancarte(i); }
+  } catch (_) {}
+});
+addEventListener('pagehide', sauvegarder);
+
+// Pour l'aperçu dans Claude : garder la partie quand le code est rechargé à chaud
+window.claude?.hot?.snapshot?.(() => ({ etat, joue: partieLancee }));
 }
