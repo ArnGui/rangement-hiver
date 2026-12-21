@@ -7,7 +7,8 @@ Les zones du niveau secret, elles, reprennent les gestes du guide. On ne
 recopie rien : on donne leur référence, voir SECRET plus bas.
 
 Règles d'écriture : un geste à la fois, une phrase de 15 mots au plus,
-un bouton seulement s'il y a quelque chose à ouvrir.
+un bouton seulement s'il y a quelque chose à ouvrir. Toujours dire ce qu'est
+un outil, et à quoi il sert, avant de demander quoi que ce soit.
 """
 
 # Le geste de deux minutes, avant l'étape 1 : il fait éclore l'œuf
@@ -23,20 +24,21 @@ ECHAUFFEMENT = ("Mets un code sur ton téléphone", "Au moins 6 chiffres. Pas ta
 #   r la récompense : (identifiant, message), ou None pour un simple bébé
 #   c la chouette : (quand on part sans rien faire, avant de valider l'étape)
 ETAPES = [
-dict(t="Tes mots de passe", p="Un seul à retenir. Bitwarden se charge des autres.", u="20 min", a="s1", x=["cle", .8],
- g=[("Choisis ta phrase secrète", "Cinq mots au hasard, sans rapport entre eux. Écris-les sur une feuille.", None, None),
-    ("Installe Bitwarden", "Crée ton compte avec cette phrase. C'est gratuit.", ("Installer Bitwarden", "Bitwarden", "https://bitwarden.com/download/"), None),
-    ("Complète la feuille", "Ajoute le mot de passe de ta boîte mail. Range-la loin de l'ordi.", None, None),
+dict(t="Tes mots de passe", p="Un coffre-fort les retient à ta place. Toi, tu n'en retiens qu'un.", u="20 min", a="s1", x=["cle", .8],
+ g=[("Installe Bitwarden", "C'est un coffre-fort gratuit, qui retient tous tes mots de passe à ta place.", ("Installer Bitwarden", "Bitwarden", "https://bitwarden.com/download/"), None),
+    ("Crée la clé du coffre", "Bitwarden te demande un mot de passe. Prends cinq mots au hasard, écris-les d'abord sur papier.", None, None),
+    ("Complète la feuille", "Ajoute le mot de passe de ta boîte mail, en secours. Range-la loin de l'ordi.", None, None),
     ("Range un premier mot de passe", "Connecte-toi à un site, et laisse Bitwarden l'enregistrer.", None, None)],
- k=[(0, "Pourquoi une feuille en papier ?", "Si tu perds ta phrase, Bitwarden ne peut pas te la redonner. Et sur un nouvel appareil, il envoie un code à ta boîte mail. Sans le mot de passe du mail, tu restes dehors."),
-    (1, "Et si Bitwarden se fait pirater ?", "Tes mots de passe y sont chiffrés, et ta phrase sert de clé. C'est pour ça qu'elle doit être longue et ne servir nulle part ailleurs."),
-    (1, "Autre choix : Proton Pass", "Gratuit et open source lui aussi, pratique si tu passes chez Proton à l'étape 6. Crée d'abord ton adresse Proton Mail, et inscris-toi avec elle. Avec ton adresse Gmail, tu ne pourrais plus relier Gmail ensuite.", ("Voir Proton Pass", "Proton Pass", "https://proton.me/fr/pass")),
-    (3, "Pourquoi pas le même partout ?", "Un seul site piraté, et on essaie ton mot de passe sur tous les autres.")],
+ k=[(0, "Pourquoi j'en aurais besoin ?", "Parce qu'on met souvent le même mot de passe partout. Un seul site piraté, et on l'essaie sur tous les autres. Avec un coffre-fort, chaque site a le sien, et tu n'as rien à retenir."),
+    (1, "Cinq mots, c'est vraiment solide ?", "Oui, s'ils sont tirés au hasard et sans rapport entre eux. Long vaut mieux que tordu, et c'est plus facile à retenir."),
+    (1, "Pourquoi une feuille en papier ?", "Si tu perds ces cinq mots, Bitwarden ne peut pas te la redonner. Et sur un nouvel appareil, il envoie un code à ta boîte mail. Sans le mot de passe du mail, tu restes dehors."),
+    (1, "Et si Bitwarden se fait pirater ?", "Tes mots de passe y sont chiffrés, et tes cinq mots servent de clé. C'est pour ça qu'ils ne doivent servir nulle part ailleurs."),
+    (0, "Autre choix : Proton Pass", "Gratuit et open source lui aussi, pratique si tu passes chez Proton à l'étape 6. Crée d'abord ton adresse Proton Mail, et inscris-toi avec elle. Avec ton adresse Gmail, tu ne pourrais plus relier Gmail ensuite.", ("Voir Proton Pass", "Proton Pass", "https://proton.me/fr/pass"))],
  r=("luge", "Tu gagnes la luge ! Elle file plus vite que les skis."),
- c=("Donc ton mot de passe reste le prénom du chat, suivi de 2019. D'accord.", "La phrase et le mot de passe du mail sont sur papier, loin de l'ordi ?")),
+ c=("Donc ton mot de passe reste le prénom du chat, suivi de 2019. D'accord.", "Les cinq mots et le mot de passe du mail sont sur papier, loin de l'ordi ?")),
 
 dict(t="Ton navigateur", p="Moins de pubs, moins de pistage, en dix minutes.", u="10 min", a="s5", x=None,
- g=[("Installe Firefox", "Un navigateur gratuit, qui n'appartient pas à Google.", ("Télécharger Firefox", "Firefox", "https://www.firefox.com/fr/"), None),
+ g=[("Installe Firefox", "Pour aller sur Internet, comme Chrome, mais sans Google. C'est gratuit.", ("Télécharger Firefox", "Firefox", "https://www.firefox.com/fr/"), None),
     ("Récupère tes favoris", "Firefox te le propose au démarrage. Dis oui.", None, None),
     ("Ajoute uBlock Origin", "Il bloque les pubs. Tu n'as rien à régler.", ("Ajouter uBlock Origin", "uBlock Origin", "https://addons.mozilla.org/fr/firefox/addon/ublock-origin/"), None),
     ("Garde Firefox", "Quand il propose d'être ton navigateur par défaut, accepte.", None, None)],
@@ -47,7 +49,7 @@ dict(t="Ton navigateur", p="Moins de pubs, moins de pistage, en dix minutes.", u
  c=("Tu vas continuer à fermer des pop-ups à la main. Courageux.", "Firefox s'ouvre bien quand tu cliques sur un lien ?")),
 
 dict(t="Tes documents", p="Écrire, compter, présenter. Sans abonnement.", u="15 min", a="s15", x=None,
- g=[("Installe LibreOffice", "Gratuit, sans compte à créer. Le don proposé est facultatif.", ("Télécharger LibreOffice", "LibreOffice", "https://fr.libreoffice.org/download/telecharger-libreoffice/"), None),
+ g=[("Installe LibreOffice", "Comme Word et Excel, mais gratuit et sans compte. Le don est facultatif.", ("Télécharger LibreOffice", "LibreOffice", "https://fr.libreoffice.org/download/telecharger-libreoffice/"), None),
     ("Ouvre un vrai document", "Prends un de tes fichiers Word ou Excel, et ouvre-le avec.", None, None),
     ("Enregistre-le en .docx", "Comme ça, tout le monde pourra l'ouvrir.", None, None)],
  k=[(0, "Pourquoi pas Word ?", "Word marche très bien aussi. Mais il est souvent vendu par abonnement, et il appartient à Microsoft. Pour une lettre, un CV ou un budget, LibreOffice suffit."),
@@ -68,7 +70,7 @@ dict(t="Tes trois copies", p="L'ordi lâche ? Tu râles, et tu retrouves tout.",
  c=("Un disque ne prévient pas avant de lâcher. Moi, je préviens.", "Le disque est débranché, et tu as ouvert trois fichiers dessus ?")),
 
 dict(t="La double authentification", p="On te vole ton mot de passe ? Il ne suffit plus.", u="20 min", a="s2", x=None,
- g=[("Protège ta boîte mail", "Active la validation en deux étapes. Un SMS suffit pour commencer.", ("Voir comment faire", "l'aide de Google", "https://support.google.com/accounts/answer/185839?hl=fr"), ("Pas chez Google ?", "Cherche « double authentification » dans les réglages de ta boîte.", None)),
+ g=[("Protège ta boîte mail", "En plus du mot de passe, on te demandera un code reçu par SMS.", ("Voir comment faire", "l'aide de Google", "https://support.google.com/accounts/answer/185839?hl=fr"), ("Pas chez Google ?", "Cherche « double authentification » dans les réglages de ta boîte.", None)),
     ("Note les codes de secours", "Ajoute-les à ta feuille. Ils servent si tu perds ton téléphone.", None, None),
     ("Fais pareil ailleurs", "PayPal, puis tes réseaux sociaux.", None, None)],
  k=[(0, "Pourquoi le mail d'abord ?", "Avec ta boîte mail, on peut réinitialiser presque tous tes autres mots de passe."),
@@ -78,7 +80,7 @@ dict(t="La double authentification", p="On te vole ton mot de passe ? Il ne suff
  c=("Une seule serrure, et la clé sous le paillasson.", "Les codes de secours sont sur la feuille, pas dans le téléphone ?")),
 
 dict(t="Adieu Gmail", p="On déménage en douceur, sans rien perdre.", u="40 min", a="s10", x=None,
- g=[("Crée ton adresse Proton Mail", "Gratuite, sans pub. Note son mot de passe sur ta feuille.", ("Créer mon adresse", "Proton Mail", "https://proton.me/fr/mail"), ("Pas de Gmail ?", "Passe à l'étape suivante, ou crée ton adresse quand même.", None)),
+ g=[("Crée ton adresse Proton Mail", "Une boîte mail gratuite et sans pub. Note son mot de passe sur ta feuille.", ("Créer mon adresse", "Proton Mail", "https://proton.me/fr/mail"), ("Pas de Gmail ?", "Passe à l'étape suivante, ou crée ton adresse quand même.", None)),
     ("Relie Gmail", "Tes nouveaux mails arriveront tout seuls chez Proton.", ("Voir comment faire", "l'aide de Proton (en anglais)", "https://proton.me/support/switch-from-gmail-to-proton"), None),
     ("Préviens les importants", "Banque, impôts, Ameli, employeur. Le reste suivra.", None, None),
     ("Garde Gmail ouvert", "Il sert encore à récupérer tes vieux comptes.", None, None)],
@@ -112,10 +114,10 @@ dict(t="Ton ordi", p="À jour, plus léger, tranquille.", u="40 min", a="s4", x=
 dict(t="Ton argent", p="Personne ne se sert sans que tu le saches.", u="15 min", a="s3", x=["loupe", .85],
  g=[("Active les alertes", "Dans l'appli de ta banque : une alerte à chaque paiement.", None, None),
     ("Retiens ce réflexe", "« La banque » appelle ? Raccroche, et rappelle le numéro de ta carte.", None, None),
-    ("Protège tes papiers", "Ajoute un filigrane avant d'envoyer ta carte d'identité.", ("Ouvrir Filigrane Facile", "Filigrane Facile", "https://filigrane.beta.gouv.fr/"), None)],
+    ("Protège tes papiers", "Avant d'envoyer ta carte d'identité, écris dessus à qui elle est destinée.", ("Ouvrir Filigrane Facile", "Filigrane Facile", "https://filigrane.beta.gouv.fr/"), None)],
  k=[(0, "Et mon IBAN ?", "Seul, il ne donne pas accès à ton argent. Surveille quand même tes prélèvements : un fichier national de comptes a fuité début 2026."),
     (1, "La banque n'appelle jamais ?", "Si, parfois. Mais elle ne te demandera pas un code, ni de valider un paiement. Rappeler toi-même règle la question."),
-    (2, "À quoi sert un filigrane ?", "Si on vole la copie, elle est plus dure à réutiliser ailleurs. L'outil est public et gratuit.")],
+    (2, "À quoi ça sert ?", "Si on vole la copie, elle est plus dure à réutiliser ailleurs. L'outil est public et gratuit.")],
  r=None,
  c=("Si quelqu'un paie avec ta carte ce soir, tu l'apprends quand ?", "L'alerte de paiement, tu l'as déjà vue s'afficher une fois ?")),
 
@@ -188,7 +190,7 @@ LIENS_SECRET = {
 # Ancien geste (jeu en 13 étapes) : les gestes des 10 étapes qu'il valide.
 # Les gestes passés au niveau secret sont convertis tout seuls par data.py.
 ANCIENS = {
- '0s1_1': ['0e'], '0d1': ['0d0'], '0d0': ['0d1', '0d3'], '0s0_0': ['0d2'],
+ '0s1_1': ['0e'], '0d0': ['0d0', '0d3'], '0d1': ['0d1'], '0s0_0': ['0d2'],
  '4d0': ['1d0', '1d1', '1d3'], '4d1': ['1d2'], '3s2_0': ['2d0'],
  '10d0': ['3d0'], '0s2_0': ['3d1', '3d2'], '10s1_0': ['3d3'],
  '0d4': ['4d0'], '0s0_1': ['4d1'],

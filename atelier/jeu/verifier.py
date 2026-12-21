@@ -69,7 +69,7 @@ def parcours(nav, nom, **k):
     aller(g, 0)
     photo(g, 'echauffement')
     g.click('[data-a=passer]')   # l'échauffement se passe, puis revient à la fin
-    assert g.inner_text('.geste h3') == 'Choisis ta phrase secrète'
+    assert g.inner_text('.geste h3') == 'Installe Bitwarden'
     photo(g, 'geste')
     for i in range(10):
         aller(g, i)
