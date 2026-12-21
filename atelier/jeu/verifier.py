@@ -86,6 +86,12 @@ def parcours(nav, nom, **k):
                 g.click('#hibou [data-r="1"]')
             tour += 1
             assert tour < 9
+            if not g.is_visible('#carte'):
+                break  # étape bouclée : la carte s'est fermée toute seule
+        g.wait_for_timeout(1000)
+        avancer(g, .2)
+        assert not g.is_visible('#carte'), f'étape {i+1} : la carte reste ouverte'
+        aller(g, i)
         deborde(g)
         if i in (0, 3, 6):
             photo(g, f'bouclee{i+1}')
@@ -152,6 +158,10 @@ def parcours(nav, nom, **k):
             for _ in range(2):
                 if g.locator('#hibou [data-r="1"]').is_visible():
                     g.click('#hibou [data-r="1"]')
+        g.wait_for_timeout(1000)
+        avancer(g, .2)
+        assert not g.is_visible('#carte'), f'zone {i} : la carte reste ouverte'
+        aller(g, i)
         assert g.evaluate("()=>[...document.querySelectorAll('.abord input')].every(c=>c.checked)"), i
         photo(g, f'zone{i}')
     avancer(g, 3)
@@ -260,8 +270,12 @@ def plus_tard(nav):
     aller(g, 1)
     g.click('[data-a=plustard]')
     g.click('#hibou [data-r="0"]')
+    g.click('#hibou [data-q] >> nth=0')
+    g.evaluate("document.getElementById('berceau').show()")  # les tests neutralisent showModal
+    # Sur ordinateur, on choisit son agenda : les liens Google et Outlook sont prêts, l'autre donne le fichier
+    assert g.locator('#berceau a').count() == 2 and 'calendar.google.com' in g.get_attribute('#berceau a >> nth=0', 'href')
     with g.expect_download():
-        g.click('#hibou [data-q] >> nth=0')
+        g.click('#berceau button[value=ics]')
     assert partie(g)['rdv']['k'] == '1d0'
     # Répondre non au serment défait le dernier geste
     aller(g, 2)

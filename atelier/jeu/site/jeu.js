@@ -681,6 +681,8 @@ function nommer(i, apres) {
     touches.g = touches.d = touches.s = 0;  // relâcher les touches, au cas où
     if (carteOuverte === 98) vestiaire();
     $('jeu').focus({preventScroll:true});
+
+    if (apres) apres();
   };
 
   // « Un autre » : nouveau prénom, et le bébé refait sa petite animation.
@@ -879,7 +881,12 @@ function faire(k) {
     sautees = 0;
     cochesRecentes = [];
     bravo(nouveau ? lot[1] : `${nomEtape(i)} bouclée !` + (prime ? ` +${PRIME_ETAPE} flocons` : ''), nouveau ? 3600 : 2200);
-    if (!prenomDuBebe(i)) setTimeout(() => etapeBouclee(i) && nommer(i), nouveau ? 3700 : 2300);
+    // La carte se ferme toute seule : place au bébé, et à la piste
+    setTimeout(() => carteOuverte === i && !questionEnCours && fermer(), 900);
+    // Après l'étape 4, la chouette rappelle qu'on peut s'arrêter là
+    const ensuite = i === 3 ? () => setTimeout(() => { bravo('Tu as fait l’essentiel. Tu peux t’arrêter là, ou continuer à skier.', 4200); occupe = temps + 4; }, 400) : null;
+    if (!prenomDuBebe(i)) setTimeout(() => etapeBouclee(i) && nommer(i, ensuite), nouveau ? 3700 : 2300);
+    else if (ensuite) setTimeout(ensuite, nouveau ? 3700 : 2300);
     [523, 659, 784, 1047].forEach((f, q) => blip(f, .16, q * .09));
     fete(i);
   }, enSilence => {
@@ -1041,14 +1048,37 @@ function prendreRdv(k, t, agenda) {
     'END:VEVENT', 'END:VCALENDAR',
   ].map(replier).join('\r\n') + '\r\n';
 
-  // Téléchargement : un lien invisible vers le fichier, sur lequel on clique tout seul
-  const lien = document.createElement('a');
-  lien.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar;charset=utf-8' }));
-  lien.download = 'rendez-vous-chouette.ics';
-  document.body.append(lien);
-  lien.click();
-  lien.remove();
-  setTimeout(() => URL.revokeObjectURL(lien.href), 20000);  // libérer la mémoire après 20 s
+  // Le fichier .ics, pour les agendas qui n'ont pas de lien direct
+  const telecharger = () => {
+    const lien = document.createElement('a');
+    lien.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar;charset=utf-8' }));
+    lien.download = 'rendez-vous-chouette.ics';
+    document.body.append(lien);
+    lien.click();
+    lien.remove();
+    setTimeout(() => URL.revokeObjectURL(lien.href), 20000);  // libérer la mémoire après 20 s
+  };
+
+  // Ouvrir l'agenda directement, sans fichier, avec le rendez-vous déjà rempli
+  const titre = 'Chouette : ' + texteCourt(k), texte = 'Un seul geste, et la famille mange. ' + (LIENS[k] ? LIENS[k][1] + ' puis ' : '') + site;
+  const enUtc = d => new Date(d).toISOString().replace(/[-:]|\.\d+/g, '');
+  const e = encodeURIComponent, fin = t + 18e5;
+  const google = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${e(titre)}&dates=${enUtc(t)}/${enUtc(fin)}&details=${e(texte)}`;
+  const outlook = `https://outlook.live.com/calendar/0/deeplink/compose?path=%2Fcalendar%2Faction%2Fcompose&rru=addevent&subject=${e(titre)}&startdt=${e(new Date(t).toISOString())}&enddt=${e(new Date(fin).toISOString())}&body=${e(texte)}`;
+  // Android : l'agenda du téléphone s'ouvre, prêt à enregistrer (sinon, Google Agenda en ligne)
+  if (/Android/i.test(navigator.userAgent)) {
+    location.href = `intent:#Intent;action=android.intent.action.INSERT;type=vnd.android.cursor.dir/event;S.title=${e(titre)};S.description=${e(texte)};l.beginTime=${t};l.endTime=${fin};S.browser_fallback_url=${e(google)};end`;
+    return;
+  }
+  // iPhone et iPad : le fichier s'ouvre directement dans Calendrier
+  if (/iPhone|iPad|iPod/.test(navigator.userAgent) || navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent)) return telecharger();
+  // Ordinateur : on demande lequel
+  const fenetre = $('berceau');
+  if (fenetre.open) return telecharger();
+  fenetre.innerHTML = `<form method="dialog"><h2>Dans quel agenda\u00a0?</h2><p>Le rendez-vous est prêt, il reste à cliquer sur Enregistrer.</p><div class="choix col"><a class="go" href="${google}" target="_blank" rel="noopener">Google Agenda</a><a href="${outlook}" target="_blank" rel="noopener">Outlook</a><button value="ics">Un autre (fichier .ics)</button><button value="">Annuler</button></div></form>`;
+  fenetre.onclose = () => { if (fenetre.returnValue === 'ics') telecharger(); fenetre.innerHTML = ''; fenetre.returnValue = ''; $('jeu').focus({preventScroll:true}); };
+  fenetre.querySelectorAll('a').forEach(a => a.onclick = () => setTimeout(() => fenetre.close(), 50));
+  fenetre.showModal();
 }
 
 // Le choix en cours sur la carte d'arrivée :
@@ -1068,7 +1098,7 @@ function blocRdv(change) {
   // Nouveau tirage s'il n'y en a pas, ou si un des gestes proposés a été fait entre-temps
   if (!choixRdv || !choixRdv.K.length || choixRdv.K.some(k => etat.c[k])) choixRdv = nouveauChoixRdv();
   if (!choixRdv.K.length) return '';  // tout est fait : rien à proposer
-  return `<div class="rdv"><h3>Un seul geste, pas dix</h3><p>Choisis-en un, et dis-moi quand. Le reste attendra.</p><div class="choix col" role="group" aria-label="Quel geste">${choixRdv.K.map(k=>`<button data-rk="${k}" aria-pressed="${k===choixRdv.k}">${texteCourt(k)}</button>`).join('')}</div><div class="choix" role="group" aria-label="Quand">${choixRdv.C.map(t=>`<button data-rt="${t}" aria-pressed="${t===choixRdv.t}">${majuscule(quand(t))}</button>`).join('')}</div><button class="go" data-rdv="prendre">Mettre dans mon agenda</button><p class="petit">Télécharge un fichier .ics à ouvrir avec ton agenda. Rien n’est envoyé nulle part.</p></div>`;
+  return `<div class="rdv"><h3>Un seul geste, pas dix</h3><p>Choisis-en un, et dis-moi quand. Le reste attendra.</p><div class="choix col" role="group" aria-label="Quel geste">${choixRdv.K.map(k=>`<button data-rk="${k}" aria-pressed="${k===choixRdv.k}">${texteCourt(k)}</button>`).join('')}</div><div class="choix" role="group" aria-label="Quand">${choixRdv.C.map(t=>`<button data-rt="${t}" aria-pressed="${t===choixRdv.t}">${majuscule(quand(t))}</button>`).join('')}</div><button class="go" data-rdv="prendre">Mettre dans mon agenda</button><p class="petit">Ouvre ton agenda avec le rendez-vous déjà rempli.</p></div>`;
 }
 
 // Un clic dans le bloc rendez-vous : choisir un geste (data-rk), un
@@ -1706,9 +1736,10 @@ function monde(){
 // Elle baisse toute seule sur une machine lente, et s'en souvient pour la
 // prochaine visite. FINESSE limite le nombre de pixels calculés par pixel
 // d'écran. Jamais plus de 3,7 millions de pixels, même sur un écran 4K.
-const CLE_QUALITE = 'grand-rangement-qualite', FINESSE = [2, 1.4, 1, .75];
+const CLE_QUALITE = 'grand-rangement-qualite', FINESSE = [2.5, 1.75, 1.25, .9];
 let niveau = 0;
-try { niveau = borne(+localStorage.getItem(CLE_QUALITE) || 0, 0, 3); } catch (e) {}
+// À chaque visite, on retente un cran plus net : une lenteur passagère ne rend pas le jeu flou pour toujours.
+try { niveau = borne((+localStorage.getItem(CLE_QUALITE) || 0) - 1, 0, 3); } catch (e) {}
 const densite = () => Math.min(devicePixelRatio || 1, FINESSE[niveau], Math.sqrt(3.7e6 / (innerWidth * innerHeight || 1)));
 
 GL.setPixelRatio(densite());
