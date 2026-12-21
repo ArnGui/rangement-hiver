@@ -29,7 +29,7 @@ E=[
 "<b>Ton IBAN circule peut-être déjà.</b> Le fichier national des comptes bancaires a été consulté illégalement début 2026."),
 ("L'ORDINATEUR","Une machine à jour, plus légère, illisible pour un voleur.",3,"du papier, une clé USB si tu veux tester Linux",[
 "Vérifier ta version de Windows : touche Windows + R, puis taper winver",
-"Si c'est Windows 10 : passer à Windows 11, à *Linux Mint*, ou s'inscrire aux mises à jour étendues, gratuites en Europe jusqu'au 12 octobre 2027<sup>4</sup>",
+"Si c'est Windows 10 : passer à Windows 11, à *Linux Mint*, ou s'inscrire aux mises à jour étendues, gratuites en Europe jusqu'au 12 octobre 2027 avec un compte Microsoft<sup>4</sup>",
 "Activer le chiffrement du disque : BitLocker ou « Chiffrement de l'appareil » (Mac : FileVault)",
 "Noter la clé de récupération sur papier, hors de l'ordi"],[
 ("A","Protéger",["Ouvrir Sécurité Windows et traiter chaque alerte","Lancer une analyse antivirus complète","La clé de récupération notée, mettre à jour le BIOS et les pilotes, ordi sur secteur","Verrouiller la session par code ou empreinte, au bout de 5 minutes"]),
