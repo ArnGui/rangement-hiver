@@ -2033,65 +2033,344 @@ pancarte = i => {
   ART['ch' + c] = { w: 430, h: 300, t: [[nom.toUpperCase(), 215, 68, nom.length > 9 ? 46 : 52, 'M', '#33162B', 'center'], [LIEUX[lieu(xEtape(i))], 215, 103, 26, 'N', '#33162B', 'center']], s: `<g stroke="#D9305F" stroke-width="5" stroke-linejoin="round"><path d="M60 110h24v184H60zM346 110h24v184h-24z" fill="#F5AE82"/><rect x="10" y="14" width="410" height="106" rx="14" fill="${CHAPITRES[c][1]}"/></g>` };
   poser('ch' + c, xEtape(i) - 8.6, -1.7, 1.05, { s: 9 });
 });
-// Les flocons à attraper et les pubs à renverser
-const flocons=[], pubs=[];
-for(let i=0;i<=NB_ETAPES;i++){ const x0=xEtape(i)-ECART_ETAPES, a=i===0?11:ECART_ETAPES*.27, b=ECART_ETAPES*.72; for(const j of i%3===2?[]:i%3?[2]:[1]){ const x=x0+lerp(a,b,j/4), m=plan('flocon',.62), h=j===2?2.2:j%2?1.75:1.05; m.geometry=m.geometry.clone(); m.geometry.center(); m.position.set(x,sol(x)+h,.22); S.add(m); flocons.push({m,x,y:sol(x)+h,pris:0,ph:j}) }
-  if(i>0){ const x=x0+ECART_ETAPES*(.62+.1*(i%2)); const q=poser('pub'+(i%4+1),x,.1,.62,{s:9,raide:120}); q.pub=1; q.ko=0; pubs.push(q) } }
-
-// jumeaux : le début de la piste est recopié à la fin, pour que le tour s'enchaîne sans coupure
-for(const p of pieces.filter(p=>p.x<27)){ const [n,z,e,o]=p.arg, t=poser(n,p.x+LONGUEUR_TOUR,z,e,o); t.ph=p.ph; t.raide=p.raide; p.jumeau=t }
-for(const c of ciel.filter(c=>c.x<27)){ const m=c.m.clone(); m.position.x+=LONGUEUR_TOUR; m.position.y+=DENIVELE_TOUR; S.add(m); ciel.push({m,x:c.x+LONGUEUR_TOUR,y:c.y+DENIVELE_TOUR,ph:c.ph}) }
-for(const f of flocons.filter(f=>f.x<27)){ const m=f.m.clone(); m.position.x+=LONGUEUR_TOUR; m.position.y+=DENIVELE_TOUR; S.add(m); f.jumeau={m,x:f.x+LONGUEUR_TOUR,y:f.y+DENIVELE_TOUR,pris:0,ph:f.ph}; flocons.push(f.jumeau) }
-
-// chouette
-const H=new THREE.Group(), corps=new THREE.Group(); H.add(corps); S.add(H);
-const hib=plan('hibou',.78), dodo=plan('dodo',.78), skA=plan('skis',.62), skB=plan('skis',.62), ech=plan('echarpe',.62), bA=plan('baton',.6), bB=plan('baton',.6);
-hib.position.set(0,.09,0); dodo.position.copy(hib.position); dodo.visible=false; skA.position.set(.12,-.06,.12); skB.position.set(-.05,-.02,-.12);
-{ const g=ech.geometry=ech.geometry.clone(); g.computeBoundingBox(); g.translate(-g.boundingBox.max.x,-(g.boundingBox.max.y+g.boundingBox.min.y)/2,0) } ech.position.set(-.2,.96,-.04);
-bA.position.set(.58,.8,.1); bB.position.set(-.58,.8,-.08);
-corps.add(hib,dodo,ech,bA,bB); H.add(skA,skB);
-
-const luge=plan('luge',.66), masque=plan('masque',.78), cape=plan('cape',.95); luge.position.set(.08,-.03,.13);
-{ const g=masque.geometry=masque.geometry.clone(); g.center(); masque.position.set(0,.985,.06); const h=cape.geometry=cape.geometry.clone(); h.computeBoundingBox(); h.translate(-h.boundingBox.max.x+.12,-h.boundingBox.max.y+.1,0); cape.position.set(-.05,.86,-.09) } corps.add(masque,cape); H.add(luge);
-let enLuge=false; equiper=()=>{ enLuge=estFait('0d0')&&!etat.ski; luge.visible=enLuge; skA.visible=skB.visible=bA.visible=bB.visible=!enLuge; masque.visible=estFait('4d1'); cape.visible=estFait('10d1');
-  hib.material=decoupe(dessinHabille('hibou')).m; dodo.material=decoupe(dessinHabille('dodo')).m; const ce=habitPorte('e'), ke='echarpe_'+ce[0]; if(!ART[ke]) ART[ke]={...ART.echarpe,s:ART.echarpe.s.split('#E5446D').join(ce[3])}; ech.material=decoupe(ke).m;
-  const s=habitPorte('s')[3]; if(bA.userData.n!==s) for(const b of [bA,bB]){ const e=s==='baton'?.6:.8, q=plan(s,e); b.userData.n=s; b.material=q.material; b.geometry=q.geometry; b.geometry.translate(0,-q.userData.h+(s==='baton'?.2:.5),0) } }; equiper();
-
-// famille : une ou deux luges en bois tirées par la maman, un bébé par étape bouclée (7 par luge)
-const PLACES=[[.62,.5,.03],[.14,.5,.03],[-.34,.5,.03],[-.82,.5,.03],[.38,.86,-.04],[-.1,.86,-.04],[-.58,.86,-.04],[-.1,1.2,-.1]];
-const corde=()=>{ const g=new THREE.PlaneGeometry(1,.045), m=new THREE.Mesh(g,mat({color:'#B3224F'})); S.add(m); return m };
-const luges=[0,1].map(i=>{ const g=new THREE.Group(), m=plan('traineau',.7); m.position.z=.09; g.add(m); S.add(g); g.visible=!i; return {g,d:2.75+i*2.65,r:0,y:0,corde:corde()} });
-const oeuf=plan('oeuf',.46); S.add(oeuf);
-const bebes=[-1,...ETAPES.keys()].map(i=>{ const q=i<0?2:i%5, g=new THREE.Group(), e=plan('bebe'+q,.42), d=plan('bebed'+q,.42); d.visible=false; g.add(e,d); g.visible=false; S.add(g); return {g,e,d,i,la:false,t:0,ph:i*1.7,clin:(i+1)%4,hop:0,px:0,py:0,dx:0,dy:0} });
-let trace=[], premier=true, cote=1, vire=1;   // cote : sens de marche de l’attelage, vire : demi-tour en cours (de -1 à 1)
-const hauteur=X=>{ let h=sol(X); for(let i=trace.length-1;i>0;i--){ const p=trace[i-1], q=trace[i]; if((X-p[0])*(X-q[0])<=0&&Math.abs(q[0]-p[0])<1){ h=Math.max(h,lerp(p[1],q[1],(X-p[0])/(q[0]-p[0]||1))); break } } return h };
-function piou(n=1){ for(let i=0;i<n;i++){ blip(1500+Math.random()*500,.06,i*.13); blip(2100+Math.random()*400,.07,i*.13+.05) } }
-function famille(dt){
-  // demi-tour : la luge repasse derrière la maman en pivotant comme une carte
-  const s=H.userData.s||1; if(s!==cote){ cote=s; trace=[] } vire=moinsDeMouvement?cote:borne(vire+cote*dt/.65,-1,1); const c=Math.sin(vire*Math.PI/2), k1=Math.abs(c)<.06?.06*cote:c, saut=1-c*c;
-  const f=trace[trace.length-1], av=f?(x-f[0])*cote:0; if(!f||Math.abs(av)>1.2) trace=[[x,y]]; else if(av>.04) trace.push([x,y]); else if(av<0) while(trace.length&&(trace[trace.length-1][0]-x)*cote>=0) trace.pop(); if(trace.length>400) trace.shift();
-  if(!questionEnCours){ let k=etat.c[ECHAUFFEMENT]?0:1; for(const b of bebes){ const la=b.i<0?!!etat.c[ECHAUFFEMENT]:etapeBouclee(b.i); if(la){ b.rang=k++; if(!b.la){ b.la=true; b.t=premier||b.i<0?1:0; b.eclot=!premier&&b.i<0; b.dx=xEtape(b.i)+1.6; b.dy=sol(b.dx)+2.6; if(!premier) setTimeout(()=>piou(3),500) } } else b.la=false; b.g.visible=la } luges[1].g.visible=luges[1].corde.visible=k>7; premier=false }
-  let ax=x-.72*c, ay=y+(enLuge?.32:.52);
-  for(const l of luges){ const X=x-l.d*c, Y=hauteur(X)+.03+saut*.22, zl=.3-saut*.6, p=(hauteur(X+.7)-hauteur(X-.7))/1.4; l.x=X; l.y=Y; l.r+=(Math.atan(p)-l.r)*Math.min(1,dt*14); l.z=zl; l.g.position.set(X,Y,zl); l.g.rotation.z=l.r; l.g.scale.x=k1;
-    const u=1.12*c, bx=X+u*Math.cos(l.r)-.42*Math.sin(l.r), by=Y+.42*Math.cos(l.r)+u*Math.sin(l.r), w=Math.max(.01,Math.hypot(ax-bx,ay-by)); l.corde.position.set((ax+bx)/2,(ay+by)/2,zl); l.corde.rotation.z=Math.atan2(ay-by,ax-bx); l.corde.scale.x=w; ax=X-1.05*c; ay=Y+.4 }
-  const v1=Math.abs(v), dort=v1<.1&&carteOuverte<0&&partieLancee;
-  { const l=luges[0], [u0,h,z]=PLACES[0], u=u0*c; oeuf.visible=!etat.c[ECHAUFFEMENT]; oeuf.scale.x=k1; oeuf.position.set(l.x+u*Math.cos(l.r)-h*Math.sin(l.r),l.y+h*Math.cos(l.r)+u*Math.sin(l.r),l.z+z); oeuf.rotation.z=l.r+(moinsDeMouvement?0:Math.sin(temps*17)*.13*Math.max(0,Math.sin(temps*1.1)-.55)) }
-  for(const b of bebes){ if(!b.la) continue; const l=luges[b.rang>6?1:0], [u0,h,z]=PLACES[b.rang>6?b.rang-7:b.rang], u=u0*c, sa=moinsDeMouvement?0:(salto>0||air?Math.abs(Math.sin(temps*11+b.ph))*.16:v1>1?Math.abs(Math.sin(temps*7+b.ph))*.05:0), H1=h+sa+(b.hop>0?Math.sin(b.hop*Math.PI)*.5:0), tx=l.x+u*Math.cos(l.r)-H1*Math.sin(l.r), ty=l.y+H1*Math.cos(l.r)+u*Math.sin(l.r);
-    b.hop=Math.max(0,b.hop-dt*2.2); if(b.eclot){ b.eclot=false; b.hop=1; jeter(tx,ty+.4,.5,20,['#FBD9C3','#fff','#FBEE86'],4) }
-    if(b.t<1){ b.t=moinsDeMouvement?1:Math.min(1,b.t+dt/1.15); const t=doux(b.t); b.g.position.set(lerp(b.dx,tx,t),lerp(b.dy,ty,t)+Math.sin(Math.PI*t)*1.9,l.z+z+(1-t)*.5); b.g.rotation.z=-6.2832*(1-t); if(b.t===1){ jeter(tx,ty+.4,.5,8,['#fff','#F7C3D0'],2.5); blip(260,.08) } }
-    else { b.g.scale.x=k1; b.g.position.set(tx,ty,l.z+z); b.g.rotation.z=l.r+(moinsDeMouvement?0:Math.sin(temps*2.3+b.ph)*.05)+borne(-v*.012,-.1,.1) }
-    b.clin-=dt; if(b.clin<0) b.clin=1.6+Math.random()*3.4; const f=b.clin<.13||dort; b.d.visible=f; b.e.visible=!f }
+// Les flocons à attraper (en sautant) et les pubs à renverser (en fonçant dedans).
+// Les flocons flottent à trois hauteurs : 1,05, 1,75 ou 2,2 m. Pas de
+// flocon une étape sur trois, pour ne pas lasser.
+const flocons = [], pubs = [];
+for (let i = 0; i <= NB_ETAPES; i++) {
+  const x0 = xEtape(i) - ECART_ETAPES, a = i === 0 ? 11 : ECART_ETAPES * .27, b = ECART_ETAPES * .72;
+  for (const j of i % 3 === 2 ? [] : i % 3 ? [2] : [1]) {
+    const x = x0 + lerp(a, b, j / 4), m = plan('flocon', .62), h = j === 2 ? 2.2 : j % 2 ? 1.75 : 1.05;
+    m.geometry = m.geometry.clone();
+    m.geometry.center();
+    m.position.set(x, sol(x) + h, .22);
+    S.add(m);
+    flocons.push({ m, x, y: sol(x) + h, pris: 0, ph: j });
+  }
+  // Une pub au milieu de la piste entre deux étapes (quatre dessins qui alternent)
+  if (i > 0) {
+    const x = x0 + ECART_ETAPES * (.62 + .1 * (i % 2));
+    const q = poser('pub' + (i % 4 + 1), x, .1, .62, { s: 9, raide: 120 });
+    q.pub = 1;
+    q.ko = 0;
+    pubs.push(q);
+  }
 }
 
-// toucher un bébé : il saute et dit son prénom
-toucher=(X,Y)=>{ const p=new THREE.Vector3(); let m=null, dm=innerHeight/2/(Math.tan(17*Math.PI/180)*dist)*.5+6; for(const b of bebes) if(b.la&&b.t>=1){ p.copy(b.g.position); p.y+=.45; p.project(cam); const d=Math.hypot((p.x+1)/2*innerWidth-X,(1-p.y)/2*innerHeight-Y); if(d<dm){ dm=d; m=b } } if(!m) return false; m.hop=1; reveil=temps+1; piou(2); bravo(prenomDuBebe(m.i)||'Sans prénom, pour l’instant'); return true };
+// Les jumeaux : le début de la piste est recopié après l'arrivée (un tour
+// plus loin et plus bas), pour que le tour suivant s'enchaîne sans coupure.
+for (const p of pieces.filter(p => p.x < 27)) {
+  const [n, z, e, o] = p.arg, t = poser(n, p.x + LONGUEUR_TOUR, z, e, o);
+  t.ph = p.ph;
+  t.raide = p.raide;
+  p.jumeau = t;
+}
+for (const c of ciel.filter(c => c.x < 27)) {
+  const m = c.m.clone();
+  m.position.x += LONGUEUR_TOUR;
+  m.position.y += DENIVELE_TOUR;
+  S.add(m);
+  ciel.push({ m, x: c.x + LONGUEUR_TOUR, y: c.y + DENIVELE_TOUR, ph: c.ph });
+}
+for (const f of flocons.filter(f => f.x < 27)) {
+  const m = f.m.clone();
+  m.position.x += LONGUEUR_TOUR;
+  m.position.y += DENIVELE_TOUR;
+  S.add(m);
+  f.jumeau = { m, x: f.x + LONGUEUR_TOUR, y: f.y + DENIVELE_TOUR, pris: 0, ph: f.ph };
+  flocons.push(f.jumeau);
+}
 
-// neige, poudreuse et confettis de papier
-const disque=new THREE.CircleGeometry(.05,6), nNeige=moinsDeMouvement?0:190, neige=new THREE.InstancedMesh(disque,new THREE.MeshBasicMaterial({color:'#ffffff'}),Math.max(1,nNeige)), fl=[]; neige.frustumCulled=false; neige.count=nNeige; S.add(neige); for(let i=0;i<nNeige;i++) fl.push({x:Math.random()*40-20,y:Math.random()*17-5,z:Math.random()*8-5,s:.5+Math.random()*1.1,p:Math.random()*9});
-const nC=170, conf=new THREE.InstancedMesh(new THREE.PlaneGeometry(.15,.11),new THREE.MeshBasicMaterial({color:'#fff',side:THREE.DoubleSide}),nC), cf=[]; conf.frustumCulled=false; S.add(conf); for(let i=0;i<nC;i++){ cf.push({v:0,x:0,y:0,z:0,a:0,b:0,c:0,r:0}); conf.setColorAt(i,new THREE.Color('#fff')) } let ic=0; const col=new THREE.Color();
-function jeter(x,y,z,n,cs,f){ reveil=temps+2.5; for(let i=0;i<n;i++){ const c=cf[ic]; Object.assign(c,{v:1,x,y,z,a:(Math.random()-.5)*f,b:Math.random()*f*.9+1,c:(Math.random()-.4)*f*.4,r:Math.random()*6}); conf.setColorAt(ic,col.set(cs[i%cs.length])); ic=(ic+1)%nC } conf.instanceColor.needsUpdate=true }
-const CS=['#E5446D','#FBEE86','#6EC1E4','#2AA198','#F5AE82'];
-fete=i=>{ const x=xEtape(i); jeter(x+.5,sol(x)+3,.6,70,CS,7); haltes[i].v+=7; haltes[i].saute=1 };
+// La chouette. H est l'ensemble qui se déplace (chouette et skis) ;
+// corps est la partie qui se penche et fait des saltos.
+const H = new THREE.Group(), corps = new THREE.Group();
+H.add(corps);
+S.add(H);
+// La chouette éveillée (hib), endormie (dodo), ses deux skis, son écharpe, ses deux bâtons
+const hib = plan('hibou', .78), dodo = plan('dodo', .78), skA = plan('skis', .62), skB = plan('skis', .62), ech = plan('echarpe', .62), bA = plan('baton', .6), bB = plan('baton', .6);
+hib.position.set(0, .09, 0);
+dodo.position.copy(hib.position);
+dodo.visible = false;
+skA.position.set(.12, -.06, .12);   // un ski devant,
+skB.position.set(-.05, -.02, -.12); // l'autre derrière
+// L'écharpe s'accroche par son bord droit, au milieu de sa hauteur (pour flotter au vent)
+{
+  const g = ech.geometry = ech.geometry.clone();
+  g.computeBoundingBox();
+  g.translate(-g.boundingBox.max.x, -(g.boundingBox.max.y + g.boundingBox.min.y) / 2, 0);
+}
+ech.position.set(-.2, .96, -.04);
+bA.position.set(.58, .8, .1);
+bB.position.set(-.58, .8, -.08);
+corps.add(hib, dodo, ech, bA, bB);
+H.add(skA, skB);
+
+// Les équipements gagnés : la luge, le masque anti-pub, la cape
+const luge = plan('luge', .66), masque = plan('masque', .78), cape = plan('cape', .95);
+luge.position.set(.08, -.03, .13);
+{
+  const g = masque.geometry = masque.geometry.clone();
+  g.center();
+  masque.position.set(0, .985, .06);
+  // La cape s'accroche par son coin en haut à droite
+  const h = cape.geometry = cape.geometry.clone();
+  h.computeBoundingBox();
+  h.translate(-h.boundingBox.max.x + .12, -h.boundingBox.max.y + .1, 0);
+  cape.position.set(-.05, .86, -.09);
+}
+corps.add(masque, cape);
+H.add(luge);
+
+// La vraie fonction equiper() : montre les équipements gagnés et habille la chouette
+let enLuge = false;
+equiper = () => {
+  enLuge = estFait('0d0') && !etat.ski;
+  luge.visible = enLuge;
+  skA.visible = skB.visible = bA.visible = bB.visible = !enLuge;
+  masque.visible = estFait('4d1');
+  cape.visible = estFait('10d1');
+
+  // Bonnet et écharpe aux bonnes couleurs
+  hib.material = decoupe(dessinHabille('hibou')).m;
+  dodo.material = decoupe(dessinHabille('dodo')).m;
+  const couleurEcharpe = habitPorte('e'), cleEcharpe = 'echarpe_' + couleurEcharpe[0];
+  if (!ART[cleEcharpe]) ART[cleEcharpe] = { ...ART.echarpe, s: ART.echarpe.s.split('#E5446D').join(couleurEcharpe[3]) };
+  ech.material = decoupe(cleEcharpe).m;
+
+  // Les bâtons ne changent de forme que si le modèle a changé
+  const s = habitPorte('s')[3];
+  if (bA.userData.n !== s) for (const b of [bA, bB]) {
+    const e = s === 'baton' ? .6 : .8, q = plan(s, e);
+    b.userData.n = s;
+    b.material = q.material;
+    b.geometry = q.geometry;
+    b.geometry.translate(0, -q.userData.h + (s === 'baton' ? .2 : .5), 0);  // tenus par le haut
+  }
+};
+equiper();
+
+// La famille : une ou deux luges en bois tirées par la maman, un bébé par
+// étape bouclée (7 par luge). PLACES : la position de chaque bébé dans la
+// luge [en avant, en hauteur, en profondeur] ; 4 devant, 3 derrière, 1 tout en haut.
+const PLACES = [[.62,.5,.03], [.14,.5,.03], [-.34,.5,.03], [-.82,.5,.03], [.38,.86,-.04], [-.1,.86,-.04], [-.58,.86,-.04], [-.1,1.2,-.1]];
+// Une corde : un rectangle très fin, qu'on étire et qu'on tourne à chaque image
+const corde = () => {
+  const g = new THREE.PlaneGeometry(1, .045), m = new THREE.Mesh(g, mat({ color: '#B3224F' }));
+  S.add(m);
+  return m;
+};
+// Deux luges ; la seconde n'apparaît qu'au 8e bébé. d : sa distance derrière la maman.
+const luges = [0, 1].map(i => {
+  const g = new THREE.Group(), m = plan('traineau', .7);
+  m.position.z = .09;
+  g.add(m);
+  S.add(g);
+  g.visible = !i;
+  return { g, d: 2.75 + i * 2.65, r: 0, y: 0, corde: corde() };
+});
+const oeuf = plan('oeuf', .46);
+S.add(oeuf);
+// Les 15 bébés possibles (l'œuf, puis un par étape). Cinq dessins qui
+// alternent, chacun avec sa version yeux fermés (bebed). Chaque bébé :
+//   la     est-il dans la luge ?            t   avancement de son arrivée (0 à 1)
+//   clin   compte à rebours du clin d'œil   hop son petit saut quand on le touche
+//   dx, dy d'où il arrive (sa halte)
+const bebes = [-1, ...ETAPES.keys()].map(i => {
+  const q = i < 0 ? 2 : i % 5, g = new THREE.Group(), e = plan('bebe' + q, .42), d = plan('bebed' + q, .42);
+  d.visible = false;
+  g.add(e, d);
+  g.visible = false;
+  S.add(g);
+  return { g, e, d, i, la: false, t: 0, ph: i * 1.7, clin: (i + 1) % 4, hop: 0, px: 0, py: 0, dx: 0, dy: 0 };
+});
+let trace = [];        // le chemin récent de la maman [x, y], que les luges suivent (y compris dans les sauts)
+let premier = true;    // premier passage : les bébés déjà nés apparaissent sans animation
+let cote = 1;          // sens de marche de l'attelage : 1 vers la droite, -1 vers la gauche
+let vire = 1;          // demi-tour en cours, de -1 à 1
+
+// Hauteur de la luge à la position X : le sol, ou plus haut si la maman
+// est passée là en sautant (on suit sa trace).
+const hauteur = X => {
+  let h = sol(X);
+  for (let i = trace.length - 1; i > 0; i--) {
+    const p = trace[i - 1], q = trace[i];
+    if ((X - p[0]) * (X - q[0]) <= 0 && Math.abs(q[0] - p[0]) < 1) {  // X est entre ces deux points de la trace
+      h = Math.max(h, lerp(p[1], q[1], (X - p[0]) / (q[0] - p[0] || 1)));
+      break;
+    }
+  }
+  return h;
+};
+
+// Des piaillements de bébé : n petits bips aigus
+function piou(n = 1) {
+  for (let i = 0; i < n; i++) { blip(1500 + Math.random() * 500, .06, i * .13); blip(2100 + Math.random() * 400, .07, i * .13 + .05); }
+}
+
+// Anime la famille à chaque image. dt : le temps écoulé depuis l'image précédente.
+function famille(dt) {
+  // Demi-tour : la luge repasse derrière la maman en pivotant comme une
+  // carte qu'on retourne. c va de 1 (vers la droite) à -1 (vers la gauche).
+  const s = H.userData.s || 1;
+  if (s !== cote) { cote = s; trace = []; }
+  vire = moinsDeMouvement ? cote : borne(vire + cote * dt / .65, -1, 1);
+  const c = Math.sin(vire * Math.PI / 2);
+  const k1 = Math.abs(c) < .06 ? .06 * cote : c;  // la largeur apparente (jamais tout à fait nulle)
+  const saut = 1 - c * c;                          // la luge se soulève pendant le demi-tour
+
+  // Mettre à jour la trace de la maman
+  const f = trace[trace.length - 1], av = f ? (x - f[0]) * cote : 0;
+  if (!f || Math.abs(av) > 1.2) trace = [[x, y]];  // téléportée : on repart de zéro
+  else if (av > .04) trace.push([x, y]);
+  else if (av < 0) while (trace.length && (trace[trace.length - 1][0] - x) * cote >= 0) trace.pop();  // elle recule : on efface
+  if (trace.length > 400) trace.shift();
+
+  // Qui est dans la luge ? Un nouveau bébé s'envole depuis sa halte jusqu'à sa place.
+  // (On ne change rien pendant une question, pour ne pas spoiler la réponse.)
+  if (!questionEnCours) {
+    let k = etat.c[ECHAUFFEMENT] ? 0 : 1;  // la place 0 est celle de l'œuf
+    for (const b of bebes) {
+      const la = b.i < 0 ? !!etat.c[ECHAUFFEMENT] : etapeBouclee(b.i);
+      if (la) {
+        b.rang = k++;
+        if (!b.la) {
+          b.la = true;
+          b.t = premier || b.i < 0 ? 1 : 0;
+          b.eclot = !premier && b.i < 0;
+          b.dx = xEtape(b.i) + 1.6;
+          b.dy = sol(b.dx) + 2.6;
+          if (!premier) setTimeout(() => piou(3), 500);
+        }
+      } else b.la = false;
+      b.g.visible = la;
+    }
+    luges[1].g.visible = luges[1].corde.visible = k > 7;
+    premier = false;
+  }
+
+  // Les luges et leurs cordes. Chaque luge suit le relief (r : son inclinaison)
+  // et sa corde relie le point d'attache précédent (ax, ay) à son avant.
+  let ax = x - .72 * c, ay = y + (enLuge ? .32 : .52);
+  for (const l of luges) {
+    const X = x - l.d * c, Y = hauteur(X) + .03 + saut * .22, zl = .3 - saut * .6, p = (hauteur(X + .7) - hauteur(X - .7)) / 1.4;
+    l.x = X; l.y = Y;
+    l.r += (Math.atan(p) - l.r) * Math.min(1, dt * 14);  // s'incliner progressivement
+    l.z = zl;
+    l.g.position.set(X, Y, zl);
+    l.g.rotation.z = l.r;
+    l.g.scale.x = k1;
+    // L'avant de la luge (un peu de trigonométrie pour tenir compte de l'inclinaison)
+    const u = 1.12 * c, bx = X + u * Math.cos(l.r) - .42 * Math.sin(l.r), by = Y + .42 * Math.cos(l.r) + u * Math.sin(l.r), w = Math.max(.01, Math.hypot(ax - bx, ay - by));
+    l.corde.position.set((ax + bx) / 2, (ay + by) / 2, zl);
+    l.corde.rotation.z = Math.atan2(ay - by, ax - bx);
+    l.corde.scale.x = w;
+    ax = X - 1.05 * c;  // la luge suivante s'attache à l'arrière de celle-ci
+    ay = Y + .4;
+  }
+
+  const v1 = Math.abs(v), dort = v1 < .1 && carteOuverte < 0 && partieLancee;  // à l'arrêt, les petits s'endorment
+
+  // L'œuf, à la première place, qui tremble de temps en temps
+  {
+    const l = luges[0], [u0, h, z] = PLACES[0], u = u0 * c;
+    oeuf.visible = !etat.c[ECHAUFFEMENT];
+    oeuf.scale.x = k1;
+    oeuf.position.set(l.x + u * Math.cos(l.r) - h * Math.sin(l.r), l.y + h * Math.cos(l.r) + u * Math.sin(l.r), l.z + z);
+    oeuf.rotation.z = l.r + (moinsDeMouvement ? 0 : Math.sin(temps * 17) * .13 * Math.max(0, Math.sin(temps * 1.1) - .55));
+  }
+
+  for (const b of bebes) {
+    if (!b.la) continue;
+    const l = luges[b.rang > 6 ? 1 : 0], [u0, h, z] = PLACES[b.rang > 6 ? b.rang - 7 : b.rang], u = u0 * c;
+    // Les petits sautillent : beaucoup pendant un salto, un peu quand ça va vite
+    const sa = moinsDeMouvement ? 0 : (salto > 0 || air ? Math.abs(Math.sin(temps * 11 + b.ph)) * .16 : v1 > 1 ? Math.abs(Math.sin(temps * 7 + b.ph)) * .05 : 0);
+    const H1 = h + sa + (b.hop > 0 ? Math.sin(b.hop * Math.PI) * .5 : 0);
+    const tx = l.x + u * Math.cos(l.r) - H1 * Math.sin(l.r), ty = l.y + H1 * Math.cos(l.r) + u * Math.sin(l.r);  // sa place dans la luge
+    b.hop = Math.max(0, b.hop - dt * 2.2);
+    if (b.eclot) { b.eclot = false; b.hop = 1; jeter(tx, ty + .4, .5, 20, ['#FBD9C3', '#fff', '#FBEE86'], 4); }  // éclats de coquille
+
+    if (b.t < 1) {
+      // En vol vers la luge : une parabole et un tour complet sur lui-même
+      b.t = moinsDeMouvement ? 1 : Math.min(1, b.t + dt / 1.15);
+      const t = doux(b.t);
+      b.g.position.set(lerp(b.dx, tx, t), lerp(b.dy, ty, t) + Math.sin(Math.PI * t) * 1.9, l.z + z + (1 - t) * .5);
+      b.g.rotation.z = -6.2832 * (1 - t);
+      if (b.t === 1) { jeter(tx, ty + .4, .5, 8, ['#fff', '#F7C3D0'], 2.5); blip(260, .08); }
+    }
+    else {
+      // Assis : il se balance doucement et se penche avec la vitesse
+      b.g.scale.x = k1;
+      b.g.position.set(tx, ty, l.z + z);
+      b.g.rotation.z = l.r + (moinsDeMouvement ? 0 : Math.sin(temps * 2.3 + b.ph) * .05) + borne(-v * .012, -.1, .1);
+    }
+    // Clin d'œil toutes les 1,6 à 5 secondes (ou yeux fermés s'il dort)
+    b.clin -= dt;
+    if (b.clin < 0) b.clin = 1.6 + Math.random() * 3.4;
+    const f = b.clin < .13 || dort;
+    b.d.visible = f;
+    b.e.visible = !f;
+  }
+}
+
+// La vraie fonction toucher() : un bébé touché (au doigt ou à la souris)
+// saute et dit son prénom. On cherche le bébé le plus proche du point
+// touché, à l'écran, dans un rayon qui dépend du zoom.
+toucher = (X, Y) => {
+  const p = new THREE.Vector3();
+  let m = null, dm = innerHeight / 2 / (Math.tan(17 * Math.PI / 180) * dist) * .5 + 6;
+  for (const b of bebes) if (b.la && b.t >= 1) {
+    p.copy(b.g.position);
+    p.y += .45;
+    p.project(cam);  // position 3D vers position à l'écran (de -1 à 1)
+    const d = Math.hypot((p.x + 1) / 2 * innerWidth - X, (1 - p.y) / 2 * innerHeight - Y);
+    if (d < dm) { dm = d; m = b; }
+  }
+  if (!m) return false;
+  m.hop = 1;
+  reveil = temps + 1;
+  piou(2);
+  bravo(prenomDuBebe(m.i) || 'Sans prénom, pour l’instant');
+  return true;
+};
+
+// La neige qui tombe (190 petits disques, aucun si on limite les
+// animations) et les confettis de papier (170, recyclés en boucle).
+// Les deux sont « instanciés » : un seul objet pour tous, bien plus rapide.
+const disque = new THREE.CircleGeometry(.05, 6), nNeige = moinsDeMouvement ? 0 : 190;
+const neige = new THREE.InstancedMesh(disque, new THREE.MeshBasicMaterial({ color: '#ffffff' }), Math.max(1, nNeige)), fl = [];
+neige.frustumCulled = false;
+neige.count = nNeige;
+S.add(neige);
+for (let i = 0; i < nNeige; i++) fl.push({ x: Math.random() * 40 - 20, y: Math.random() * 17 - 5, z: Math.random() * 8 - 5, s: .5 + Math.random() * 1.1, p: Math.random() * 9 });
+
+const nC = 170, conf = new THREE.InstancedMesh(new THREE.PlaneGeometry(.15, .11), new THREE.MeshBasicMaterial({ color: '#fff', side: THREE.DoubleSide }), nC), cf = [];
+conf.frustumCulled = false;
+S.add(conf);
+for (let i = 0; i < nC; i++) { cf.push({ v: 0, x: 0, y: 0, z: 0, a: 0, b: 0, c: 0, r: 0 }); conf.setColorAt(i, new THREE.Color('#fff')); }
+let ic = 0;  // le prochain confetti à réutiliser
+const col = new THREE.Color();
+
+// Lance n confettis depuis (x, y, z), aux couleurs cs, avec une force f.
+// v : la vie du confetti (de 1 à 0), a b c : sa vitesse, r : sa rotation.
+function jeter(x, y, z, n, cs, f) {
+  reveil = temps + 2.5;  // garder l'animation fluide le temps de la fête
+  for (let i = 0; i < n; i++) {
+    const c = cf[ic];
+    Object.assign(c, { v: 1, x, y, z, a: (Math.random() - .5) * f, b: Math.random() * f * .9 + 1, c: (Math.random() - .4) * f * .4, r: Math.random() * 6 });
+    conf.setColorAt(ic, col.set(cs[i % cs.length]));
+    ic = (ic + 1) % nC;
+  }
+  conf.instanceColor.needsUpdate = true;
+}
+const CS = ['#E5446D', '#FBEE86', '#6EC1E4', '#2AA198', '#F5AE82'];  // les couleurs des chapitres
+
+// La vraie fonction fete() : confettis et sursaut du panneau de l'étape i
+fete = i => {
+  const x = xEtape(i);
+  jeter(x + .5, sol(x) + 3, .6, 70, CS, 7);
+  haltes[i].v += 7;
+  haltes[i].saute = 1;
+};
 
 // ---------- boucle ----------
 let x=borne(etat.x,3,X_ARRIVEE+1.5), y=sol(x), v=0, vy=0, air=false, rot=0, salto=0, cx=x, cy=y, dx=0, dy=0, dist=18, t0=0, temps=0, cran=0, clin=2, vrille=0;
