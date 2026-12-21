@@ -475,7 +475,7 @@ function ouvrir(i) {
   <div class="corps">${i===NB_PRINCIPALES+1?'<p class="note">Ici, plus personne ne te tient la main. Rien n’est obligatoire, et tout prend plus de temps.</p>':''}<div class="abord"><h3>D’abord <i>si tu ne fais que ça, c’est déjà bien</i></h3>${etape.d.map((t,j)=>caseACocher(i+'d'+j,t)).join('')}</div>
   <p class="note"><strong>Il te faut :</strong> ${etape.n}</p>${etape.w?`<p class="note">${etape.w}</p>`:''}
   <details class="plus" ${etapeBouclee(i)?'open':''}><summary><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3.400" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9l7 7 7-7"/></svg><span><b>Pour aller plus loin</b><i>${etape.s.map(s=>s[0]).join(', ')}</i></span><em id="suiteN">${nbBonusFaits(i)} / ${nbBonus}</em></summary>${etape.s.map((s,a)=>`<h3>${s[0]}</h3>${s[1].map((t,j)=>caseACocher(i+'s'+a+'_'+j,t)).join('')}`).join('')}${etape.i?`<p class="note">${etape.i}</p>`:''}</details></div>
-  <div id="hibou" hidden></div><footer><button data-a="fermer">Fermer</button><button class="go" data-a="suite">${i<NB_ETAPES-1?'Halte suivante →':'Vers le sommet →'}</button></footer></article>`;
+  <div id="hibou" hidden></div><footer><button data-a="fermer">Fermer</button><button class="go" data-a="suite">Continuer →</button></footer></article>`;
 }
 
 // ---- Les 10 étapes : un geste à la fois ----
@@ -511,7 +511,7 @@ function renduEtape(i, sansAnimation) {
   const pied = k ?
     `<button data-a="${k===ECHAUFFEMENT?'passer':'plustard'}">${k===ECHAUFFEMENT?'Passer':'Plus tard'}</button><button class="go" data-fait="${k}">C’est fait ✓</button>` :
     i === 3 ? '<button data-a="chalet">M’arrêter là</button><button class="go" data-a="suite">Continuer à skier →</button>' :
-    `<button data-a="fermer">Fermer</button><button class="go" data-a="suite">${i<NB_PRINCIPALES-1?'Halte suivante →':'Vers le chalet →'}</button>`;
+    `<button data-a="fermer">Fermer</button><button class="go" data-a="suite">Continuer →</button>`;
 
   $('carte').innerHTML=`<article class="${sansAnimation?'fixe':''}" style="--pc:${couleurPale}" aria-label="${etape.t}"><header><small><span>${nomChapitre} · étape ${i+1} sur ${NB_PRINCIPALES}</span><span class="nb">≈ ${k===ECHAUFFEMENT?'2 min':etape.u}</span></small><h2>${etape.t}</h2><p>${etape.p}</p><button class="croix" data-a="fermer" aria-label="Fermer">×</button></header>
   <div class="corps">${faits?`<div class="faits">${faits}</div>`:''}${geste}${savoir?`<div class="savoirs">${bouclee?'<small>En savoir plus</small>':''}${savoir}</div>`:''}</div>
@@ -528,7 +528,7 @@ function geants() {
   $('carte').innerHTML=`<article style="--pc:#D3D0DD"><header><small><span>La ville des géants</span></small><h2>Quitter les géants</h2><p>Ici, tout est gratuit, et tout te regarde. Tu ne fais que passer.</p></header>
   <div class="corps">${vaincus===3?'<p class="note">Trois géants de moins. Ils ne t’ont pas vu passer.</p>':''}<div class="bilan">${lignes.map(([service, outil, k]) => `<button data-va="${parseInt(k)}" class="${estFait(k)?'ok':''}"><span>${service}</span><b>${outil}</b><i>${estFait(k)?'Fait ✓':parseInt(k)>3?'C’est la suite':'Y retourner'}</i></button>`).join('')}</div>
   ${pli('C’est qui, les géants ?', '<p>Google, Apple, Meta, Amazon et Microsoft. Ils gardent nos mails, nos photos et nos trajets. Plus tout est chez eux, plus il est dur d’en partir.</p>')}${pli('Tous les remplaçants', `<h3>Ensuite</h3>${puces(GEANTS.b)}<h3>Quand tu veux</h3>${puces(GEANTS.c)}<p>† Gratuit, mais pas entièrement open source.</p>`)}</div>
-  <footer><button data-a="fermer">Fermer</button><button class="go" data-a="suite">Traverser la ville →</button></footer></article>`;
+  <footer><button data-a="fermer">Fermer</button><button class="go" data-a="suite">Continuer →</button></footer></article>`;
 }
 
 // La carte d'arrivée : le bilan, le rendez-vous, les promesses en attente, la routine
@@ -541,12 +541,12 @@ function arrivee() {
   const s = n => n > 1 ? 's' : '';  // un « s » au pluriel
   const manque = ETAPES.findIndex((_, i) => i < NB_PRINCIPALES && !etapeBouclee(i));  // la première étape à finir (-1 : aucune)
   const tout = manque < 0;
-  const nerd = `<div class="grotte"><h3>Tu te sens un peu nerd ?</h3><p>La piste continue à droite, dans la grotte. Au bout, une montagne. Rien d’obligatoire.</p>${tout?'':'<button data-a="suite">Entrer dans la grotte →</button>'}</div>`;
+  const nerd = `<div class="grotte"><h3>Tu te sens un peu nerd ?</h3><p>La piste continue à droite, dans la grotte. Au bout, une montagne. Rien d’obligatoire.</p>${tout?'':'<button data-a="grotte">Entrer dans la grotte →</button>'}</div>`;
 
   $('carte').innerHTML=`<article style="--pc:#FBEE86"><header><small><span>Arrivée</span></small><h2>${tout?'C’est super, tout est fait !':nbGestes?'Un chocolat chaud':'Un chocolat tiède'}</h2><p>${tout?'Installe-toi, tu l’as mérité. ':''}${nbGestes?`${nbBouclees} étape${s(nbBouclees)} bouclée${s(nbBouclees)}, ${nbGestes} geste${s(nbGestes)} fait${s(nbGestes)}, ${etat.f} flocon${s(etat.f)} et ${etat.p} pub${s(etat.p)} au tapis.${bebesNes().length?` ${pluriel(bebesNes().length,'bébé')} au chaud.`:''}`:`Zéro geste, ${etat.f} flocon${s(etat.f)}. Belle descente. Et tes mots de passe, on en parle ?`}</p></header>
   <div class="corps">${tout?nerd:''}<div class="bilan">${essentiels.map(([t, k]) => `<button data-va="${parseInt(k)}" class="${estFait(k)?'ok':''}"><b>${t}</b><i>${estFait(k)?'Fait ✓':'Y aller'}</i></button>`).join('')}</div><div id="blocrdv">${blocRdv()}</div>${promesses.length?`<h3>Tu m’as fait ${promesses.length} promesse${s(promesses.length)}</h3><p>Je les ai notées. J’ai une très bonne mémoire, et de grands yeux.</p><p class="prom">${promesses.map(i=>`<button data-va="${i}">${ETAPES[i].t}</button>`).join('')}</p>`:''}${pli('Et après : la routine', `<p>Le grand rangement ne se refait pas. Ces huit gestes, une fois par trimestre, suffisent.</p><ul>${ROUTINE.map(r=>`<li>${r}</li>`).join('')}</ul>`)}${pli('Tu veux tout, dans le détail ?', '<p>Voici le guide complet à imprimer, en 13 étapes : <a href="guide/Le-grand-rangement-d-hiver.pdf">en couleur</a> ou <a href="guide/Le-grand-rangement-d-hiver_eco-encre.pdf">en éco-encre</a>.</p>')}
   ${tout?'':nerd}</div>
-  <footer><button data-a="tour">Refaire un tour</button>${tout?'<button class="go" data-a="suite">Entrer dans la grotte →</button>':`<button class="go" data-va="${manque}">Finir l’étape ${manque+1} →</button>`}</footer></article>`;
+  <footer><button data-a="tour">Refaire un tour</button>${tout?'<button class="go" data-a="grotte">Entrer dans la grotte →</button>':`<button class="go" data-va="${manque}">Finir l’étape ${manque+1} →</button>`}</footer></article>`;
 }
 
 // La carte du sommet, au bout du niveau secret
@@ -554,7 +554,7 @@ function sommet() {
   const zones = ETAPES.filter((_, i) => estSecrete(i) && etapeBouclee(i)).length;
   $('carte').innerHTML=`<article style="--pc:#DDD1F3"><header><small><span>Le sommet</span></small><h2>${zones===8?'Tu as tout fait. Vraiment tout.':'Quelle vue !'}</h2><p>D’ici, les géants du Net ont l’air tout petits.</p></header>
   <div class="corps"><p class="note">${zones} zone${zones>1?'s':''} secrète${zones>1?'s':''} bouclée${zones>1?'s':''} sur 8.${zones===8?' Maintenant, éteins l’ordi et va dehors.':' Le reste t’attendra : la montagne ne bouge pas.'}</p></div>
-  <footer><button data-a="chalet">Retour au chalet</button><button class="go" data-a="suite">Refaire un tour →</button></footer></article>`;
+  <footer><button data-a="chalet">Retour au chalet</button><button class="go" data-a="tour">Refaire un tour →</button></footer></article>`;
 }
 
 // La carte « À propos » : les outils, le PDF, les données, les sources, les remerciements.
@@ -927,12 +927,13 @@ $('carte').addEventListener('change', ev => {
   ev.target.checked ? faire(k) : defaire(k);
 });
 
-// Bouton « Halte suivante » : la chouette repart. Si l'étape n'a pas été
+// Bouton « Continuer » : la carte se ferme, la chouette attend. Si l'étape n'a pas été
 // touchée, elle demande d'abord si on s'y met (une fois par étape).
 // « Plus tard, promis » note une promesse et, la première fois, propose une date.
 function partir() {
   const i = carteOuverte;
-  const repartir = () => { fermer(); avanceSeule = true; bloque = false; };
+  // La carte se ferme, et la chouette attend sur place : c'est au joueur de repartir
+  const repartir = () => { fermer(); bloque = false; };
   if (i < 0 || i >= NB_ETAPES || estChalet(i) || etapeBouclee(i) || etat.o['p' + i]) return repartir();
 
   const facultative = estSecrete(i);  // au niveau secret, on peut passer sans promettre
@@ -944,10 +945,22 @@ function partir() {
       if (!facultative) { etat.j[i] = 1; etat.o['p' + i] = 1; pancarte(i); sauvegarder(); }
       if (enSilence) return;
       // Première promesse sans rendez-vous : la chouette propose une date
-      if (!facultative && !(etat.rdv && etat.rdv.t > Date.now()) && !etat.o.sansdate) return proposer(k, repartir);
+      if (!facultative) return proposer(k, repartir);
       if (!facultative) bravo('Promesse notée.');
       repartir();
     });
+}
+
+// Bouton « Plus tard » : la promesse est notée, et la chouette propose
+// tout de suite un rappel dans l'agenda (ou « Sans rappel »).
+function plusTard() {
+  const i = carteOuverte;
+  if (i < 0 || i >= NB_ETAPES || questionEnCours) return;
+  etat.j[i] = 1;
+  etat.o['p' + i] = 1;
+  pancarte(i);
+  sauvegarder();
+  proposer(gesteCourant(i) || i + 'd0', () => { fermer(); bloque = false; });
 }
 
 // De retour d'un site officiel (onglet revenu au premier plan) :
@@ -1128,11 +1141,11 @@ function proposer(k, suite) {
   questionEnCours = { siNon: () => {} };
   bulle.hidden = false;
   bulle.nextElementSibling.hidden = true;
-  bulle.innerHTML=`${teteChouette()}<div role="alertdialog" aria-label="Prendre rendez-vous"><p>Un « plus tard » sans date, c’est un « jamais ». ${texteCourt(k)}, quand ?</p>${choix.map(t=>`<button data-q="${t}">${majuscule(quand(t))}</button>`).join(' ')} <button data-q="0">Sans date</button></div>`;
+  bulle.innerHTML=`${teteChouette()}<div role="alertdialog" aria-label="Prendre rendez-vous"><p>Un « plus tard » sans date, c’est un « jamais ». ${texteCourt(k)}, quand ?</p>${choix.map(t=>`<button data-q="${t}">${majuscule(quand(t))}</button>`).join(' ')} <button data-q="0">Sans rappel</button></div>`;
   bulle.onclick = e => {
     const bouton = e.target.closest('[data-q]');
     if (!bouton) return;
-    const moment = +bouton.dataset.q;  // 0 : « Sans date »
+    const moment = +bouton.dataset.q;  // 0 : « Sans rappel »
     clore();
     if (moment) {
       prendreRdv(k, moment, 1);
@@ -1172,10 +1185,12 @@ $('carte').addEventListener('click', ev => {
   if (!bouton) return;
   const action = bouton.dataset.a;
   if (action === 'fermer') fermer();
-  if (action === 'suite' || action === 'plustard') partir();
+  if (action === 'suite') partir();
+  if (action === 'plustard') plusTard();
   if (action === 'passer') { etat.o.echp = 1; sauvegarder(); renduEtape(0, 1); }
   if (action === 'chalet') aller(NB_PRINCIPALES);
   if (action === 'tour') refaireTour();
+  if (action === 'grotte') aller(NB_PRINCIPALES + 1);  // direction la grotte, et la zone A
   if (action === 'infos') infos();
   if (action === 'glisse') { chausser(); vestiaire(); }
   if (action === 'zero') {
@@ -2733,12 +2748,12 @@ function declencher(o) {
   etat.eg[nom] = 1;
   etat.f += 3;
   sauvegarder(); majPiste();
-  const n = nbSurprises();
-  const annonce = n < 3 ? '+3 flocons' : n === 3 ? `Déjà 3 surprises ! Il y en a ${NB_SURPRISES} en tout…` : n === NB_SURPRISES ? 'Toutes les surprises ! Tu as vraiment cliqué partout.' : `Surprise ${n} sur ${NB_SURPRISES} ! +3 flocons`;
-  setTimeout(() => {
-    bravo(annonce, n === 3 || n === NB_SURPRISES ? 3200 : 1600);
-    if (n === 3 || n === NB_SURPRISES) [523, 659, 784, 1047].forEach((f, k) => blip(f, .16, k * .09));
-  }, texte ? 1900 : 0);
+  // Pas de message : le compteur d'œufs grimpe et sautille, ça suffit
+  const compteur = $('oeufs');
+  compteur.classList.remove('hop');
+  void compteur.offsetWidth;  // relancer l'animation
+  compteur.classList.add('hop');
+  [1319, 1568].forEach((f, k) => blip(f, .08, k * .07));
 }
 
 // Un sapin peut être juste sous le pouce qui fait avancer la chouette : il

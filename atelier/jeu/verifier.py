@@ -269,7 +269,7 @@ def plus_tard(nav):
     g.click('#jouer')
     aller(g, 1)
     g.click('[data-a=plustard]')
-    g.click('#hibou [data-r="0"]')
+    assert 'Sans rappel' in g.inner_text('#hibou')  # le rappel est proposé tout de suite
     g.click('#hibou [data-q] >> nth=0')
     g.evaluate("document.getElementById('berceau').show()")  # les tests neutralisent showModal
     # Sur ordinateur, on choisit son agenda : les liens Google et Outlook sont prêts, l'autre donne le fichier
@@ -277,9 +277,12 @@ def plus_tard(nav):
     with g.expect_download():
         g.click('#berceau button[value=ics]')
     assert partie(g)['rdv']['k'] == '1d0'
+    # Après « Plus tard », la chouette attend sur place, elle ne file pas toute seule à l'étape suivante
+    x0 = g.evaluate('__jeu.x'); avancer(g, 3)
+    assert abs(g.evaluate('__jeu.x') - x0) < .3 and not g.is_visible('#carte'), 'la chouette repart toute seule'
     # Sur un téléphone Android aussi, on choisit son agenda dans la même fenêtre
     t = ouvrir(nav, 'android', viewport={'width': 390, 'height': 800}, is_mobile=True, has_touch=True, user_agent='Mozilla/5.0 (Android 15; Mobile; rv:146.0) Gecko/146.0 Firefox/146.0')
-    t.click('#jouer'); aller(t, 2); t.click('[data-a=plustard]'); t.click('#hibou [data-r="0"]')
+    t.click('#jouer'); aller(t, 2); t.click('[data-a=plustard]')
     t.click('#hibou [data-q] >> nth=0')
     t.evaluate("document.getElementById('berceau').show()")  # les tests neutralisent showModal
     assert t.is_visible('#berceau') and t.locator('#berceau a').count() == 2, 'pas de choix d’agenda sur Android'
