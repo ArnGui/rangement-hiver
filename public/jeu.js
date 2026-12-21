@@ -8,13 +8,31 @@ const calme=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const lerp=(a,b,t)=>a+(b-a)*t, borne=(v,a,b)=>Math.max(a,Math.min(b,v)), doux=t=>t*t*(3-2*t);
 let graine=7; const alea=(a=0,b=1)=>{graine=(graine*16807)%2147483647;return a+(b-a)*graine/2147483647};
 
+// polices : chargées sans bloquer l'écran d'attente
+const feuille=new Promise(ok=>{ const l=$('polices'), va=()=>{ l.media='all'; ok() }; if(!l||l.sheet) return l?va():ok(); l.addEventListener('load',va); l.addEventListener('error',ok); setTimeout(ok,8000) });
+
 // ---------- sauvegarde (navigateur de la personne) ----------
-const CLE='grand-rangement-v1';
+const CLE='grand-rangement-v1'; let joue=false;
 // c cases, vu haltes visitées, j promesses, o serments prêtés, ski : skis préférés à la luge
-const neuf=()=>({x:5,c:{},f:0,p:0,vu:{},j:{},o:{},ski:0}); let etat=neuf();
-const garder=()=>{try{localStorage.setItem(CLE,JSON.stringify(etat))}catch(e){}};
+// f flocons gagnés, d flocons dépensés, a habits achetés, h habits portés, noms prénoms des bébés, la dernière visite
+const neuf=()=>({x:5,c:{},f:0,p:0,vu:{},j:{},o:{},ski:0,d:0,a:{},h:{},noms:{},la:0}); let etat=neuf();
+const garder=()=>{if(joue)etat.la=Date.now();try{localStorage.setItem(CLE,JSON.stringify(etat))}catch(e){}};
 try{const s=JSON.parse(localStorage.getItem(CLE)||'null');if(s&&s.c)etat=Object.assign(etat,s)}catch(e){}
 const nD=i=>ETAPES[i].d.filter((_,j)=>etat.c[i+'d'+j]).length, fini=i=>nD(i)===ETAPES[i].d.length;
+
+// échauffement : un geste de deux minutes, qui fait éclore l'œuf posé dans la luge dès le départ
+const ECH='0s1_1', petits=()=>[-1,...ETAPES.keys()].filter(i=>i<0?etat.c[ECH]:fini(i)), solde=()=>etat.f-etat.d;
+const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'), pl=(n,m)=>`${n} ${m}${n>1?'s':''}`, nomDe=i=>etat.noms[i]||'';
+
+// garde-robe : bonnets et écharpes changent de couleur, les bâtons changent de dessin
+const HABITS={b:{n:'Bonnet',l:[['sapin','Sapin',0,'#2AA198'],['nuit','Nuit',10,'#4A7FC9'],['braise','Braise',10,'#EE7B4F'],['prune','Prune',15,'#8C6FC4'],['reglisse','Réglisse',20,'#5B4356'],['miel','Miel',25,'#F2BC3A']]},
+ e:{n:'Écharpe',l:[['baie','Baie',0,'#E5446D'],['menthe','Menthe',10,'#2AA198'],['ciel','Ciel',10,'#4A7FC9'],['soleil','Soleil',15,'#F2BC3A'],['lilas','Lilas',20,'#8C6FC4'],['corbeau','Corbeau',25,'#5B4356']]},
+ s:{n:'Bâtons',l:[['','Classiques',0,'baton'],['crayon','Crayons',15,'bat_crayon'],['carotte','Carottes',20,'bat_carotte'],['coeur','Cœurs',25,'bat_coeur'],['sucre','Sucres d’orge',30,'bat_sucre'],['etoile','Étoiles',40,'bat_etoile']]}};
+const porte=g=>HABITS[g].l.find(h=>h[0]===etat.h[g])||HABITS[g].l[0];
+const teint=(s,b,e)=>s.split('#2AA198').join('@b').split('#E5446D').join('@e').split('@b').join(b).split('@e').join(e);
+const tenue=n=>{ const b=porte('b'), e=porte('e'), k=n+'_'+b[0]+'_'+e[0]; if(!ART[k]) ART[k]={...ART[n],s:teint(ART[n].s,b[3],e[3])}; return k };
+const des=(n,vb)=>`<svg viewBox="${vb||`0 0 ${ART[n].w} ${ART[n].h}`}" aria-hidden="true">${ART[n].s}</svg>`;
+const FLOC='<svg class="floc" viewBox="0 0 24 24" aria-hidden="true" stroke="#D9305F" stroke-width="2.8" stroke-linecap="round"><path d="M12 2v20M3.3 7l17.4 10M20.7 7L3.3 17"/></svg>';
 
 // gestes qui comptent double : ils font gagner un équipement
 const LOTS={
@@ -40,22 +58,24 @@ const pente=x=>(sol(x+.05)-sol(x-.05))/.1;
 const cable0=x=>-1.7*(x-X0)/PAS+6.4+Math.sin(x*.24)*.12, cable=x=>x>L-20?cable0(x-L)+D:x>FIN?lerp(cable0(FIN),cable0(-20)+D,(x-FIN)/(L-20-FIN)):cable0(x);
 
 // ---------- interface ----------
-let ouverte=-1, congedie=-1, auto=false, joue=false;
+let ouverte=-1, congedie=-1, auto=false;
 const cube=(q,n)=>`<svg viewBox="0 0 32 36" aria-hidden="true"><g stroke="#D9305F" stroke-width="2" stroke-linejoin="round"><path d="M16 2l13 7v16l-13 8-13-8V9z" fill="${q}"/><path d="M3 9l13 8 13-8M16 17v16" fill="none"/></g><text x="16" y="13.8" text-anchor="middle" font-family="M,monospace" font-weight="800" font-size="12" fill="#33162B">${n}</text></svg>`;
 function majPiste(){
-  $('piste').innerHTML=ETAPES.map((e,i)=>`<button data-i="${i}" class="${ici===i?'ici':''}" aria-label="Aller à : ${e.t}${fini(i)?' (terminée)':''}" title="${e.t}">${cube(fini(i)?CH[chap(i)][1]:nD(i)?CH[chap(i)][2]:'#fff',i<13?i+1:'+')}</button>`).join('');
-  $('nG').textContent=Object.values(etat.c).filter(Boolean).length; $('nF').textContent=etat.f; $('nP').textContent=etat.p;
+  const fl=s=>`<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="${s}"/></svg>`, dep=ici<0||ici>N;
+  $('piste').innerHTML=`<div class="cubes">${ETAPES.map((e,i)=>`<button data-i="${i}" class="${ici===i?'ici':''}" aria-label="Aller à : ${e.t}${fini(i)?' (terminée)':''}" title="${e.t}">${cube(fini(i)?CH[chap(i)][1]:nD(i)?CH[chap(i)][2]:'#fff',i<13?i+1:'+')}</button>`).join('')}</div>
+  <div class="pas"><button data-i="${ici-1}" aria-label="Étape précédente" ${dep||!ici?'disabled':''}>${fl('M15 5l-7 7 7 7')}</button><button data-liste>${dep?'Départ':ici===N?'Arrivée':ici===13?'Bonus':`Étape ${ici+1} sur 13`} ${fl('M5 15l7-7 7 7')}</button><button data-i="${dep?0:ici+1}" aria-label="Étape suivante" ${ici===N?'disabled':''}>${fl('M9 5l7 7-7 7')}</button></div>`;
+  $('nG').textContent=Object.values(etat.c).filter(Boolean).length; $('nF').textContent=solde(); $('nP').textContent=etat.p;
 }
 let ici=-1;
 const coche=(id,t)=>`<label><input type="checkbox" id="c${id}" data-k="${id}" ${etat.c[id]?'checked':''}><span>${t}</span></label>`;
 function ouvrir(i){
   if(ouverte===i) return; ouverte=i; etat.vu[i]=1; serie=[]; const z=$('carte'); z.hidden=false; z.className='on'; blip(520,.08); blip(780,.1,.07);
   if(i===N) return arrivee(); if(i===GEANT) return geants();
-  const e=ETAPES[i], [nom,,pale]=CH[chap(i)], reste=e.s.reduce((a,s)=>a+s[1].length,0);
-  z.innerHTML=`<article style="--pc:${pale}" aria-label="${e.t}"><header><small><span>${nom} · ${i<13?`étape ${i+1} sur 13`:'facultatif'}</span><span>Effort ${'●'.repeat(e.e)}${'○'.repeat(3-e.e)}</span></small><h2>${e.t}</h2><p>${e.p}</p></header>
-  <div class="corps"><div class="abord"><h3>D’abord <i>si tu ne fais que ça, c’est déjà bien</i></h3>${e.d.map((t,j)=>coche(i+'d'+j,t)).join('')}</div>
+  const e=ETAPES[i], [nom,,pale]=CH[chap(i)], reste=e.s.reduce((a,s)=>a+s[1].length,0)-(i?0:1);
+  z.innerHTML=`<article style="--pc:${pale}" aria-label="${e.t}"><header><small><span>${nom} · ${i<13?`étape ${i+1} sur 13`:'facultatif'}</span><span class="nb">≈ ${DUREES[i]}</span></small><h2>${e.t}</h2><p>${e.p}</p></header>
+  <div class="corps">${i?'':`<div class="abord echauf">${des(etat.c[ECH]?'bebe2':'oeuf')}<div><h3>Échauffement <i>2 minutes</i></h3>${coche(ECH,e.s[1][1][1])}<p id="ech">${etat.c[ECH]?'L’œuf a éclos.':'Un œuf attend dans la luge. Ce geste le fait éclore.'}</p></div></div>`}<div class="abord"><h3>D’abord <i>si tu ne fais que ça, c’est déjà bien</i></h3>${e.d.map((t,j)=>coche(i+'d'+j,t)).join('')}</div>
   <p class="note"><strong>Il te faut :</strong> ${e.n}</p>${e.w?`<p class="note">${e.w}</p>`:''}
-  <details><summary>La suite, un autre soir (${reste} gestes)</summary>${e.s.map((s,a)=>`<h3>${s[0]}</h3>${s[1].map((t,j)=>coche(i+'s'+a+'_'+j,t)).join('')}`).join('')}${e.i?`<p class="note">${e.i}</p>`:''}</details></div>
+  <details><summary>La suite, un autre soir (${reste} gestes)</summary>${e.s.map((s,a)=>`<h3>${s[0]}</h3>${s[1].map((t,j)=>i+'s'+a+'_'+j===ECH?'':coche(i+'s'+a+'_'+j,t)).join('')}`).join('')}${e.i?`<p class="note">${e.i}</p>`:''}</details></div>
   <div id="hibou" hidden></div><footer><button data-a="fermer">Fermer</button><button class="go" data-a="suite">${i<N-1?'Halte suivante →':'Vers le chalet →'}</button></footer></article>`;
 }
 function geants(){
@@ -66,31 +86,60 @@ function geants(){
 }
 function arrivee(){
   const g=Object.values(etat.c).filter(Boolean).length, f=ETAPES.filter((_,i)=>fini(i)).length, pr=ETAPES.map((_,i)=>i).filter(i=>etat.j[i]&&!fini(i)), s=n=>n>1?'s':'';
-  $('carte').innerHTML=`<article style="--pc:#FBEE86"><header><small><span>Arrivée</span></small><h2>${g?'Un chocolat chaud':'Un chocolat tiède'}</h2><p>${g?`${f} étape${s(f)} bouclée${s(f)}, ${g} geste${s(g)} fait${s(g)}, ${etat.f} flocon${s(etat.f)} et ${etat.p} pub${s(etat.p)} au tapis.${f?` ${f} bébé${s(f)} chouette${s(f)} au chaud.`:''}`:`Zéro geste, ${etat.f} flocon${s(etat.f)}. Belle descente. Et tes mots de passe, on en parle ?`}</p></header>
+  $('carte').innerHTML=`<article style="--pc:#FBEE86"><header><small><span>Arrivée</span></small><h2>${g?'Un chocolat chaud':'Un chocolat tiède'}</h2><p>${g?`${f} étape${s(f)} bouclée${s(f)}, ${g} geste${s(g)} fait${s(g)}, ${etat.f} flocon${s(etat.f)} et ${etat.p} pub${s(etat.p)} au tapis.${petits().length?` ${pl(petits().length,'bébé')} au chaud.`:''}`:`Zéro geste, ${etat.f} flocon${s(etat.f)}. Belle descente. Et tes mots de passe, on en parle ?`}</p></header>
   <div class="corps">${pr.length?`<h3>Tu m’as fait ${pr.length} promesse${s(pr.length)}</h3><p>Je les ai notées. J’ai une très bonne mémoire, et de grands yeux.</p><p class="prom">${pr.map(i=>`<button data-va="${i}">${ETAPES[i].t}</button>`).join('')}</p>`:''}<h3>Et après : la routine</h3><p>Le grand rangement ne se refait pas. Ces huit gestes, une fois par trimestre, suffisent.</p><ul>${ROUTINE.map(r=>`<li>${r}</li>`).join('')}</ul></div>
   <footer><button data-a="infos">Sources</button><button class="go" data-a="suite">Repartir pour un tour →</button></footer></article>`;
 }
 function infos(){
-  ouverte=99; const z=$('carte'); z.hidden=false; z.className='on';
+  fermer(); ouverte=99; const z=$('carte'); z.hidden=false; z.className='on';
   z.innerHTML=`<article style="--pc:#FBD9C3"><header><small><span>Édition 2026-2027</span></small><h2>À propos du guide</h2><p>Tout a été vérifié en décembre 2026 et vaut pour cette saison. Le guide sera actualisé ensuite.</p></header>
   <div class="corps"><h3>Les outils</h3><p>Ceux <b>en vert</b> sont open source et utilisables gratuitement. Le signe † marque les exceptions : gratuits, mais pas entièrement open source (DuckDuckGo, Qwant, WizTree, TrueNAS).</p>${/claude/.test(location.hostname)||location.protocol==='file:'?'':'<h3>Le guide à imprimer</h3><p><a href="guide/Le-grand-rangement-d-hiver.pdf">En couleur</a> ou <a href="guide/Le-grand-rangement-d-hiver_eco-encre.pdf">en version éco-encre</a>, en PDF.</p>'}<h3>Tes données</h3><p>Tes coches sont enregistrées dans ce navigateur, sur cet appareil. Personne d’autre ne les voit.</p><h3>Sources</h3><ol>${SOURCES.map(s=>`<li>${s}</li>`).join('')}</ol><p>* Étude évaluée par les pairs. Les conseils sans source relèvent de l’usage courant.</p><h3>Merci</h3><p>L’idée du monde en papier vient du <a href="https://github.com/andrewwoan/mr-pandas-psychologically-safe-portfolio" target="_blank" rel="noopener">portfolio de Mr. Panda</a>, d’Andrew Woan. Dessins et code sont originaux, avec Three.js et la police Atkinson Hyperlegible.</p><p><button data-a="zero">Tout décocher et recommencer</button></p></div>
   <footer><button class="go" data-a="fermer">Retour à la piste</button></footer></article>`;
 }
+// vestiaire et famille
+function vestiaire(){ const z=$('carte'), neufP=ouverte!==98, haut=neufP?0:z.querySelector('.corps')?.scrollTop||0; if(neufP){ fermer(); ouverte=98; z.hidden=false; z.className='on'; blip(520,.08); blip(660,.1,.07) }
+  const img=(g,h)=>g==='s'?des(h[3]):g==='e'?`<svg viewBox="0 0 170 70" aria-hidden="true">${ART.echarpe.s.split('#E5446D').join(h[3])}</svg>`:`<svg class="tete" viewBox="30 -4 160 112" aria-hidden="true">${teint(ART.hibou.s,h[3],porte('e')[3])}</svg>`;
+  const rayon=g=>`<h3>${HABITS[g].n}</h3><div class="rayon garde">${HABITS[g].l.map(h=>{ const mis=porte(g)===h, own=!h[2]||etat.a[g+h[0]]; return `<button class="tuile${own||solde()>=h[2]?'':' cher'}" data-h="${g}:${h[0]}" aria-pressed="${mis}">${img(g,h)}<b>${h[1]}</b><span>${mis?'Porté':own?'À toi':FLOC+h[2]}</span></button>` }).join('')}</div>`;
+  const P=petits();
+  z.innerHTML=`<article class="${neufP?'':'fixe'}" style="--pc:#F7C3D0"><header><small><span>Vestiaire</span><span class="nb bourse">${FLOC}${solde()}</span></small><h2>Habiller la chouette</h2><p id="mot" role="status">Attrape des flocons sur la piste. Chaque étape bouclée en rapporte 10.</p></header>
+  <div class="corps">${rayon('b')}${rayon('e')}${rayon('s')}${a('0d0')?`<h3>Glisse</h3><p><button data-a="glisse">${etat.ski?'Prendre la luge':'Prendre les skis'}</button></p>`:''}
+  <h3>Ta famille</h3>${P.length?`<div class="rayon">${P.map(i=>`<button class="tuile" data-nom="${i}">${des('bebe'+(i<0?2:i%5))}<b>${esc(nomDe(i)||'Sans prénom')}</b><span>${i<0?'Échauffement':i<13?'Étape '+(i+1):'Bonus'}</span></button>`).join('')}</div>`:'<p>Personne pour l’instant. L’échauffement de l’étape 1 prend deux minutes, et un œuf attend.</p>'}</div>
+  <footer><button class="go" data-a="fermer">Retour à la piste</button></footer></article>`; z.querySelector('.corps').scrollTop=haut }
+function choisir(g,id){ const h=HABITS[g].l.find(h=>h[0]===id), k=g+id; let mot;
+  if(h[2]&&!etat.a[k]){ const m=h[2]-solde(); if(m>0){ blip(196,.12); $('mot').textContent=`Il te manque ${pl(m,'flocon')}. ${m>9?'Une étape bouclée, et c’est réglé.':'Ils traînent sur la piste.'}`; return }
+    etat.a[k]=1; etat.d+=h[2]; mot='Adopté ! Ça lui va bien.'; [784,988,1319].forEach((f,i)=>blip(f,.12,i*.07)) } else blip(660,.08);
+  etat.h[g]=id; if(g==='s'&&a('0d0')&&!etat.ski){ etat.ski=1; mot='Elle remet ses skis, pour qu’on voie les bâtons.' }
+  equiper(); garder(); majPiste(); vestiaire(); if(mot) $('mot').textContent=mot; $('carte').querySelector(`[data-h="${g}:${id}"]`)?.focus({preventScroll:true}) }
+function liste(){ fermer(); ouverte=97; const z=$('carte'); z.hidden=false; z.className='on';
+  z.innerHTML=`<article style="--pc:#BFE3F3"><header><small><span>La piste</span></small><h2>Toutes les étapes</h2></header><div class="corps etapes">${ETAPES.map((e,i)=>`<button data-va="${i}">${cube(fini(i)?CH[chap(i)][1]:nD(i)?CH[chap(i)][2]:'#fff',i<13?i+1:'+')}<b>${e.t}</b><span>${fini(i)?'Bouclée':nD(i)?`${nD(i)} / ${e.d.length}`:'≈ '+DUREES[i]}</span></button>`).join('')}</div><footer><button class="go" data-a="fermer">Retour à la piste</button></footer></article>` }
+
+// berceau : on choisit le prénom de chaque bébé
+const PRENOMS=['Jean-Michel','Noisette','Moufle','Raclette','Ginette','Pompon','Gérard','Cannelle','Tartiflette','Plume','Chaussette','Bernard','Mitaine','Reblochon','Marmotte','Suzette','Flocon','Croûton','Josiane','Biscotte'];
+const auHasard=()=>{ const l=PRENOMS.filter(p=>!Object.values(etat.noms).includes(p)); return l[Math.floor(Math.random()*l.length)]||'Mystère' };
+function nommer(i,apres){ const b=$('berceau'); if(b.open) return; const vieux=nomDe(i), n=petits().length;
+  b.innerHTML=`<form method="dialog"><div class="nid">${des('bebe'+(i<0?2:i%5))}</div><h2>${vieux?'On change de prénom\u00a0?':n<2?'Ton premier bébé chouette\u00a0!':'Un petit nouveau\u00a0!'}</h2><label for="prenom">Comment tu l’appelles ?</label><div class="ligne"><input id="prenom" maxlength="14" autocomplete="off" spellcheck="false" enterkeyhint="done" value="${esc(vieux||auHasard())}"><button type="button" id="de">Un autre</button></div><div class="ligne fin"><button type="button" id="tard">${vieux?'Annuler':'Plus tard'}</button><button class="go" value="ok">C’est son prénom</button></div></form>`;
+  const c=$('prenom'), fin=()=>{ b.close(); b.innerHTML=''; T.g=T.d=T.s=0; if(ouverte===98) vestiaire(); $('jeu').focus({preventScroll:true}) };
+  $('de').onclick=()=>{ c.value=auHasard(); blip(880+Math.random()*300,.07); const s=b.querySelector('.nid svg'); s.style.animation='none'; void s.getBoundingClientRect(); s.style.animation='' };
+  $('tard').onclick=fin; b.oncancel=e=>{ e.preventDefault(); fin() };
+  b.querySelector('form').onsubmit=e=>{ e.preventDefault(); const v=c.value.trim(); if(v) etat.noms[i]=v; garder(); fin(); if(v){ bravo(vieux?`Va pour ${v} !`:`Bienvenue, ${v} !`); [1568,2093,1760,2349].forEach((f,q)=>blip(f,.07,q*.08)) } };
+  T.g=T.d=T.s=0; if(!b.showModal){ const v=(prompt('Comment tu l’appelles ?',c.value)||'').trim().slice(0,14); b.innerHTML=''; if(v){ etat.noms[i]=v; garder() } return }
+  b.showModal(); if(matchMedia('(pointer:fine)').matches) c.select(); else b.querySelector('.go').focus(); [1175,1568,1976].forEach((f,q)=>blip(f,.1,q*.09)) }
 let question=null, serie=[];
-const tete=(ko)=>`<svg viewBox="0 0 220 232" aria-hidden="true">${ART[ko?'dodo':'hibou'].s}</svg>`;
+const tete=(ko)=>`<svg viewBox="0 0 220 232" aria-hidden="true">${ART[tenue(ko?'dodo':'hibou')].s}</svg>`;
 function demander(t,oui,non,siOui,siNon){ const h=$('hibou'); if(!h){ siOui(); return } question={siNon}; h.hidden=false; h.nextElementSibling.hidden=true;
   h.innerHTML=`${tete()}<div role="alertdialog" aria-label="La chouette te demande"><p>${t}</p><button class="go" data-r="1">${oui}</button> <button data-r="0">${non}</button></div>`;
   h.onclick=e=>{ const b=e.target.closest('[data-r]'); if(!b) return; question=null; h.hidden=true; h.nextElementSibling.hidden=false; +b.dataset.r?siOui():siNon() }; h.querySelector('button').focus({preventScroll:true}); blip(300,.12); blip(240,.16,.12); }
 function dire(t){ const h=$('hibou'); if(!h) return; h.hidden=false; h.innerHTML=`${tete()}<div role="status"><p>${t}</p></div>`; h.onclick=null }
 function decocher(ks,i){ for(const k of ks){ delete etat.c[k]; const e=$('c'+k); if(e) e.checked=false } garder(); majPiste(); pancarte(i); equiper() }
 function fermer(){ if(ouverte<0) return; if(question){ const q=question; question=null; q.siNon(1) } congedie=ouverte; ouverte=-1; const z=$('carte'); z.hidden=true; z.className=''; $('jeu').focus({preventScroll:true}); }
-let tb; function bravo(t){ const b=$('bravo'); b.hidden=true; b.textContent=t; void b.offsetWidth; b.hidden=false; clearTimeout(tb); tb=setTimeout(()=>b.hidden=true,2200); }
+let tb; function bravo(t,duree=2200){ const b=$('bravo'); b.hidden=true; b.textContent=t.replace(/ ([!?:;])/g,'\u00a0$1').replace(/(\+\d+) /,'$1\u00a0'); void b.offsetWidth; b.hidden=false; clearTimeout(tb); tb=setTimeout(()=>b.hidden=true,duree); }
 $('carte').addEventListener('change',ev=>{ const k=ev.target.dataset.k; if(!k) return; const i=parseInt(k), h=$('hibou'); if(h&&!question) h.hidden=true;
   if(question){ ev.target.checked=!ev.target.checked; return }
-  if(!ev.target.checked){ blip(330,.09); return decocher([k],i) }
+  if(!ev.target.checked){ blip(330,.09); if(k===ECH){ ev.target.closest('.echauf').firstElementChild.outerHTML=des('oeuf'); $('ech').textContent='Le bébé est retourné dans son œuf.' } return decocher([k],i) }
   etat.c[k]=1; blip(660,.09); const t=performance.now(); serie=serie.filter(s=>t-s.t<6000); serie.push({k,t});
   const fin=()=>{ garder(); majPiste(); pancarte(i); equiper() };
-  const boucle=()=>{ if(!fini(i)||etat.o['e'+i]) return fin(); demander(`Avant de boucler l’étape, regarde-moi dans les yeux. ${CHOUETTE[i][1]}`,'Oui, juré','Euh… non',()=>{ etat.o['e'+i]=1; delete etat.j[i]; fin(); bravo((i<13?`Étape ${i+1} bouclée !`:'Bonus bouclé !')+' Un bébé chouette monte à bord.'); [523,659,784,1047].forEach((f,q)=>blip(f,.16,q*.09)); fete(i) },m=>{ decocher([k],i); if(!m) dire('Merci de ta franchise. La case t’attend, et moi aussi.') }) };
+  if(k===ECH){ fin(); const im=ev.target.closest('.echauf'); im.firstElementChild.outerHTML=des('bebe2'); $('ech').textContent='L’œuf a éclos.'; if(!etat.o.ech){ etat.o.ech=1; etat.f+=5; majPiste(); garder() } bravo('L’œuf a éclos ! +5 flocons'); [523,784,1047].forEach((f,q)=>blip(f,.14,q*.08)); if(!nomDe(-1)) setTimeout(()=>etat.c[ECH]&&nommer(-1),1700); return }
+  const boucle=()=>{ if(!fini(i)||etat.o['e'+i]) return fin(); demander(`Avant de boucler l’étape, regarde-moi dans les yeux. ${CHOUETTE[i][1]}`,'Oui, juré','Euh… non',()=>{ etat.o['e'+i]=1; delete etat.j[i]; const prime=!etat.o['f'+i]; if(prime){ etat.o['f'+i]=1; etat.f+=10 } fin(); bravo((i<13?`Étape ${i+1} bouclée !`:'Bonus bouclé !')+(prime?' +10 flocons':'')); if(!nomDe(i)) setTimeout(()=>fini(i)&&nommer(i),2300); [523,659,784,1047].forEach((f,q)=>blip(f,.16,q*.09)); fete(i) },m=>{ decocher([k],i); if(!m) dire('Merci de ta franchise. La case t’attend, et moi aussi.') }) };
   const lot=LOTS[k];
   if(lot&&!etat.o[k]) return demander(lot.q,'Oui, promis','Pas encore',()=>{ etat.o[k]=1; serie=[]; fin(); bravo(lot.t); [392,523,659,784].forEach((f,q)=>blip(f,.18,q*.1)); fete(i); boucle() },m=>{ decocher([k],i); if(!m) dire(`Fais-le, puis reviens : il y a ${lot.n} à gagner.`) });
   if(fini(i)&&!etat.o['e'+i]) return boucle();
@@ -100,12 +149,27 @@ function partir(){ const i=ouverte, go=()=>{ fermer(); auto=true; bloque=false }
   if(i<0||i>=N||nD(i)||etat.o['p'+i]) return go();
   const fac=i>11; demander(CHOUETTE[i][0],'Je m’y mets',fac?'Je passe':'Plus tard, promis',()=>dire('Voilà. Commence par la première case, elle est souvent la plus utile.'),m=>{ if(!fac){ etat.j[i]=1; etat.o['p'+i]=1; pancarte(i); garder() } if(!m){ if(!fac) bravo('Promesse notée.'); go() } }) }
 let zero=0;
-$('carte').addEventListener('click',ev=>{ const w=ev.target.closest('[data-va]'); if(w) return aller(+w.dataset.va); const b=ev.target.closest('[data-a]'); if(!b) return; const a=b.dataset.a;
-  if(a==='fermer') fermer(); if(a==='suite') partir(); if(a==='infos') infos();
-  
+$('carte').addEventListener('click',ev=>{ const w=ev.target.closest('[data-va]'); if(w) return aller(+w.dataset.va); const hb=ev.target.closest('[data-h]'); if(hb) return choisir(...hb.dataset.h.split(':')); const nm=ev.target.closest('[data-nom]'); if(nm) return nommer(+nm.dataset.nom); const b=ev.target.closest('[data-a]'); if(!b) return; const a=b.dataset.a;
+  if(a==='fermer') fermer(); if(a==='suite') partir(); if(a==='infos') infos(); if(a==='glisse'){ chausser(); vestiaire() }
   if(a==='zero'){ if(!zero){ zero=1; b.textContent='Sûr ? Appuie encore pour tout effacer'; return; } zero=0; etat=neuf(); equiper(); garder(); majPiste(); fermer(); aller(-1); for(let i=0;i<N;i++) pancarte(i); } });
-$('piste').addEventListener('click',ev=>{ const b=ev.target.closest('button'); if(b) aller(+b.dataset.i); });
+$('piste').addEventListener('click',ev=>{ const b=ev.target.closest('button'); if(!b) return; if('liste' in b.dataset) return ouverte===97?fermer():liste(); aller(+b.dataset.i) });
 $('infos').onclick=()=>ouverte===99?fermer():infos();
+$('vest').onclick=()=>ouverte===98?fermer():vestiaire();
+const chausser=()=>{ etat.ski=etat.ski?0:1; equiper(); garder() };
+// retour : on reprend là où ça compte, sans relire l'introduction
+let direct=-1;
+if(Object.values(etat.c).some(Boolean)||Object.keys(etat.vu).length){
+  const P=petits(), g=Object.values(etat.c).filter(Boolean).length, j=etat.la?Math.floor((Date.now()-etat.la)/864e5):0, I=[...ETAPES.keys()].slice(0,13), cours=I.find(i=>nD(i)&&!fini(i)), promis=I.find(i=>etat.j[i]&&!fini(i)); direct=cours??promis??I.find(i=>!fini(i))??-1;
+  const noms=P.map(nomDe).filter(Boolean), qui=noms.length?noms.slice(-2).join(' et '):'', temps=j<1?'':j<2?'Ça faisait un jour.':j<30?`Ça faisait ${j} jours.`:`${j} jours sans nouvelles. J’ai compté.`;
+  const attend=P.length?(qui?`${esc(qui)} ${noms.length>1?'t’attendaient':'t’attendait'} dans la luge.`:`${P.length>1?'Les petits t’attendaient':'Ton bébé t’attendait'} dans la luge.`):'La luge est encore vide, et l’œuf commence à avoir froid.';
+  const geste=direct<0?'':ETAPES[direct].d.find((_,k)=>!etat.c[direct+'d'+k]);
+  const box=$('accueil').firstElementChild; box.classList.add('retour');
+  box.innerHTML=`<h1>Te revoilà !</h1><p class="sous">${temps} ${attend}</p>${P.length?`<div class="nichee">${P.map(i=>`<span>${des('bebe'+(i<0?2:i%5))}<b>${esc(nomDe(i)||'à nommer')}</b></span>`).join('')}</div>`:''}
+  <p>${pl(P.length,'bébé')} à bord, ${pl(g,'geste')} fait${g>1?'s':''}, ${pl(solde(),'flocon')} à dépenser.</p>
+  ${direct<0?`<div class="reprise"><small>Tout est bouclé</small><h2>Il ne reste que la routine</h2><p>Huit gestes par trimestre, au bout de la piste. Le reste du temps, profite de la neige.</p></div>`:`<div class="reprise" style="--pc:${CH[chap(direct)][2]}"><small>${cours!==undefined?'Tu en étais là':promis!==undefined?'Tu m’avais promis':'La suite'} · étape ${direct+1} sur 13 · ≈ ${DUREES[direct]}</small><h2>${ETAPES[direct].t}</h2><p>${nD(direct)?'Prochain geste':'Premier geste'} : ${geste}</p></div>`}
+  <div class="bas">${direct<0?'<button class="go" id="jouer">Chausser les skis</button>':`<button class="go" id="reprendre">Reprendre l’étape ${direct+1}</button><button id="jouer">Juste skier</button>`}</div>
+  ${box.querySelector('.pdf').outerHTML}`;
+  if(direct>=0) $('reprendre').onclick=()=>{ $('jouer').onclick(); aller(direct) } }
 $('jouer').onclick=()=>{ joue=true; $('accueil').hidden=true; $('haut').hidden=$('piste').hidden=false; $('pad').className=''; majPiste(); equiper(); regler(etat.son??0,true); $('jeu').focus(); if(!GL){ ouvrir(0) } };
 $('pad').className='off';
 
@@ -121,9 +185,9 @@ function allumer(){ AC=new (window.AudioContext||window.webkitAudioContext)(); s
 const NOMS=['Musique','Bruitages','Muet']; let mode=2;
 function regler(m,discret){ mode=m; son=m<2; musOk=m===0; clearTimeout(ts); if(son&&!AC) try{ allumer() }catch(e){ son=false }
   if(AC){ if(son){ AC.resume(); fondu(sortie.gain,1,.15); if(!discret) blip(660,.12) } else { fondu(sortie.gain,0,.12); ts=setTimeout(()=>AC.suspend(),700) } if(musOk&&son) jouerAir(ou<0?0:ou); else taireAir() }
-  $('son').textContent='Son : '+NOMS[m].toLowerCase(); $('son').setAttribute('aria-label',`Son : ${NOMS[m]}. Appuyer pour changer`); etat.son=m; garder() }
-$('son').onclick=()=>regler((mode+1)%3);
-document.addEventListener('visibilitychange',()=>{ if(AC&&son) fondu(sortie.gain,document.hidden?0:1,.15) });
+  $('son').innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${['<path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.6" fill="currentColor"/><circle cx="17.5" cy="16" r="2.6" fill="currentColor"/>','<path d="M3 9v6h4l6 5V4L7 9z" fill="currentColor"/><path d="M17 8.5a5 5 0 010 7"/>','<path d="M3 9v6h4l6 5V4L7 9z" fill="currentColor"/><path d="M17 9l5 6M22 9l-5 6"/>'][m]}</svg><span>${NOMS[m]}</span>`; $('son').setAttribute('aria-label',`Son : ${NOMS[m]}. Appuyer pour changer`); etat.son=m; garder() }
+$('son').onclick=e=>{ regler((mode+1)%3); if(e.detail) $('jeu').focus({preventScroll:true}) };
+document.addEventListener('visibilitychange',()=>{ if(!AC||!son) return; clearTimeout(ts); if(document.hidden){ fondu(sortie.gain,0,.15); ts=setTimeout(()=>AC.suspend(),700) } else { AC.resume(); fondu(sortie.gain,1,.15) } });
 function sonSalto(){ [523,659,784,1047,1319].forEach((f,i)=>blip(f,.2,i*.065)); [2093,2637,3136].forEach((f,i)=>blip(f,.32,.36+i*.07)); blip(262,.35,.33); blip(392,.35,.33) }
 // musique : boîte à musique jouée en direct, sur des airs de Noël du domaine public
 const AIRS={
@@ -153,30 +217,34 @@ function blip(f,d=.1,t=0){ if(!son||!AC) return; const o=AC.createOscillator(), 
 const T={g:0,d:0,s:0}; let saut=0, bloque=false, molette=0;
 const actif=e=>/^(INPUT|BUTTON|SUMMARY|A)$/.test(e.target.tagName);
 addEventListener('keydown',e=>{ if(e.ctrlKey||e.metaKey||e.altKey) return; const k=e.key.toLowerCase();
-  if(!joue){ if(k==='enter'&&!actif(e)) $('jouer').click(); return; }
+  if($('berceau').open) return;
+  if(!joue){ if(k==='enter'&&!actif(e)) ($('reprendre')||$('jouer')).click(); return; }
   if(k==='arrowright'||k==='d'){ T.d=1; if(!e.repeat){ bloque=false; auto=false } e.preventDefault(); }
   else if(k==='arrowleft'||k==='q'||k==='a'){ T.g=1; if(!e.repeat){ bloque=false; auto=false } e.preventDefault(); }
   else if((k===' '&&!actif(e))||k==='arrowup'&&!$('carte').contains(e.target)){ if(!e.repeat) saut=.14; T.s=1; e.preventDefault(); }
-  else if(k==='l'&&a('0d0')) $('bL').click();
+  else if(k==='l'&&a('0d0')){ chausser(); if(ouverte===98) vestiaire() }
   else if(k==='escape') fermer(); });
 addEventListener('keyup',e=>{ const k=e.key.toLowerCase(); if(k===' '||k==='arrowup') T.s=0; if(k==='arrowright'||k==='d') T.d=0; if(k==='arrowleft'||k==='q'||k==='a') T.g=0; });
 addEventListener('blur',()=>{T.g=T.d=T.s=0});
 $('jeu').addEventListener('wheel',e=>{ if(!joue) return; e.preventDefault(); const d=Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:e.deltaY; molette=borne(molette+d*.012,-9,9); bloque=false; auto=false; },{passive:false});
 const tenir=(id,f,g)=>{ const b=$(id); b.addEventListener('pointerdown',e=>{ e.preventDefault(); f(); bloque=false; auto=false; }); for(const n of ['pointerup','pointercancel','pointerleave']) b.addEventListener(n,g); b.addEventListener('contextmenu',e=>e.preventDefault()); };
 tenir('bD',()=>T.d=1,()=>T.d=0); tenir('bG',()=>T.g=1,()=>T.g=0); tenir('bS',()=>{ saut=.14; T.s=1 },()=>T.s=0);
-$('bL').onclick=()=>{ etat.ski=etat.ski?0:1; equiper(); garder(); $('jeu').focus() };
 let doigt=null;
-$('jeu').addEventListener('pointerdown',e=>{ if(!joue) return; doigt={y:e.clientY}; e.clientX>innerWidth*.42?T.d=1:T.g=1; bloque=false; auto=false; });
+$('jeu').addEventListener('pointerdown',e=>{ if(!joue||toucher(e.clientX,e.clientY)) return; doigt={y:e.clientY}; e.clientX>innerWidth*.42?T.d=1:T.g=1; bloque=false; auto=false; });
 addEventListener('pointermove',e=>{ if(doigt&&doigt.y-e.clientY>44){ saut=.14; doigt.y=e.clientY } });
 for(const n of ['pointerup','pointercancel']) addEventListener(n,()=>{ if(doigt){ doigt=null; T.d=T.g=0 } });
 
 // ---------- monde en papier ----------
-let GL=null; try{ GL=new THREE.WebGLRenderer({canvas:$('jeu'),antialias:true}); }catch(e){}
-let fete=()=>{}, pancarte=()=>{}, aller=i=>{ fermer(); ouvrir(borne(i,0,N)) };
-if(GL) monde(); else { const p=document.createElement('p'); p.textContent='Ton navigateur ne peut pas afficher la piste en 3D, mais toutes les étapes restent accessibles avec les cubes en bas.'; p.style.cssText='position:fixed;top:70px;left:20px;max-width:340px;z-index:-1'; document.body.append(p); }
+let GL=null; try{ GL=new THREE.WebGLRenderer({canvas:$('jeu'),antialias:(devicePixelRatio||1)<1.75}); }catch(e){}
+let toucher=()=>false, fete=()=>{}, pancarte=()=>{}, aller=i=>{ fermer(); ouvrir(borne(i,0,N)) };
+const pret=()=>{ document.body.dataset.pret=1 };
+if(GL) monde(); else { pret(); const p=document.createElement('p'); p.textContent='Ton navigateur ne peut pas afficher la piste en 3D, mais toutes les étapes restent accessibles avec les cubes en bas.'; p.style.cssText='position:fixed;top:70px;left:20px;max-width:340px;z-index:-1'; document.body.append(p); }
 
 function monde(){
-GL.setPixelRatio(Math.min(devicePixelRatio||1,2)); GL.shadowMap.enabled=true; GL.shadowMap.type=THREE.PCFSoftShadowMap;
+// qualité : 0 pleine, puis de plus en plus légère ; jamais plus de 3,7 millions de pixels, même en 4K
+const CLQ='grand-rangement-qualite', FINESSE=[2,1.4,1,.75]; let niveau=0; try{ niveau=borne(+localStorage.getItem(CLQ)||0,0,3) }catch(e){}
+const densite=()=>Math.min(devicePixelRatio||1,FINESSE[niveau],Math.sqrt(3.7e6/(innerWidth*innerHeight||1)));
+GL.setPixelRatio(densite()); GL.shadowMap.autoUpdate=false; GL.shadowMap.enabled=true; GL.shadowMap.type=THREE.PCFSoftShadowMap;
 const S=new THREE.Scene(); S.background=new THREE.Color('#CDEBEA');
 const cam=new THREE.PerspectiveCamera(34,1,.1,90);
 const amb=new THREE.AmbientLight('#eaf3ff',2.55); S.add(amb);
@@ -192,22 +260,26 @@ function seyes(fond,lig,gros,marge){ const c=document.createElement('canvas'); c
 const mat=(o)=>new THREE.MeshLambertMaterial(o);
 
 // découpes : dessin SVG + liseré blanc + grain
-const cache={}, attente=[], polices=Promise.all([document.fonts.load('800 30px M'),document.fonts.load('700 20px N')]).catch(()=>{});
-function decoupe(n,mod){ if(cache[n]&&!mod) return cache[n]; const a=ART[n], k=a.w*a.h>150000?1.25:2, b=9, c=document.createElement('canvas'); c.width=(a.w+b*2)*k; c.height=(a.h+b*2)*k; const t=tex(c), o={t,c,w:(a.w+b*2)/100,h:(a.h+b*2)/100,a};
-  const im=new Image(); attente.push(new Promise(ok=>{ im.onload=()=>polices.then(()=>{ const g=c.getContext('2d'), W=a.w*k, H=a.h*k;
-      const s=document.createElement('canvas'); s.width=c.width; s.height=c.height; const q=s.getContext('2d'); q.drawImage(im,b*k,b*k,W,H);
+// les dessins proches du joueur passent d'abord, les autres se préparent pendant qu'il skie
+const cache={}, file=[], polices=feuille.then(()=>Promise.all([document.fonts.load('800 30px M'),document.fonts.load('700 20px N')])).catch(()=>{});
+const petit=Math.min(innerWidth,innerHeight)<600, NET=petit?1.5:(devicePixelRatio||1)>1.4?2:1.5, brouillon=[0,1].map(()=>document.createElement('canvas')); let lance=false;
+function decoupe(n,mod){ if(cache[n]&&!mod) return cache[n]; const a=ART[n], proche=/^(hibou|dodo|bebe)/.test(n), k=a.w*a.h>150000?(petit?1:1.25):proche?2:NET, b=9, c=document.createElement('canvas'); c.width=(a.w+b*2)*k; c.height=(a.h+b*2)*k; const t=tex(c); t.userData.px=c.width*c.height; const o={t,w:(a.w+b*2)/100,h:(a.h+b*2)/100,a};
+  const faire=()=>new Promise(ok=>{ const im=new Image(); im.onerror=ok; im.onload=()=>polices.then(()=>{ const g=c.getContext('2d'), W=a.w*k, H=a.h*k, [s,m]=brouillon;
+      for(const z of brouillon){ z.width=c.width; z.height=c.height } const q=s.getContext('2d'); q.drawImage(im,b*k,b*k,W,H);
       q.textBaseline='alphabetic'; for(const [x,X,Y,z,f,col,al] of a.t){ q.font=`${f==='M'?800:700} ${z*k}px ${f},monospace`; q.fillStyle=col; q.textAlign=al; q.fillText(x,(X+b)*k,(Y+b)*k) }
-      const r=6*k; for(let i=0;i<24;i++){ const u=i/24*6.2832; g.drawImage(s,Math.cos(u)*r,Math.sin(u)*r) }
+      const r=6*k; for(let i=0;i<16;i++){ const u=i/16*6.2832; g.drawImage(s,Math.cos(u)*r,Math.sin(u)*r) }
       g.globalCompositeOperation='source-in'; g.fillStyle='#fff'; g.fillRect(0,0,c.width,c.height); g.globalCompositeOperation='source-over'; g.drawImage(s,0,0);
-      g.globalCompositeOperation='multiply'; const m=document.createElement('canvas'); m.width=c.width; m.height=c.height; const e=m.getContext('2d'); e.drawImage(c,0,0); e.globalCompositeOperation='source-in'; e.fillStyle=e.createPattern(grain,'repeat'); e.fillRect(0,0,c.width,c.height); g.drawImage(m,0,0);
-      g.globalCompositeOperation='source-over'; t.needsUpdate=true; ok() }); im.onerror=ok;
-    im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${a.w*k}" height="${a.h*k}" viewBox="0 0 ${a.w} ${a.h}">${a.s}</svg>`) }));
+      const e=m.getContext('2d'); e.drawImage(c,0,0); e.globalCompositeOperation='source-in'; e.fillStyle=e.createPattern(grain,'repeat'); e.fillRect(0,0,c.width,c.height); g.globalCompositeOperation='multiply'; g.drawImage(m,0,0); g.globalCompositeOperation='source-over';
+      // envoyé tout de suite à la carte graphique (pas d'à-coup plus tard), puis la copie en mémoire est libérée
+      t.needsUpdate=true; GL.initTexture(t); c.width=c.height=0; ok() });
+    im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${a.w*k}" height="${a.h*k}" viewBox="0 0 ${a.w} ${a.h}">${a.s}</svg>`) });
+  if(lance) faire(); else file.push(o.tache={faire,xs:[]});
   o.m=mat({map:t,alphaTest:.5,side:THREE.DoubleSide}); if(!mod) cache[n]=o; return o }
 const plan=(n,e=1)=>{ const o=decoupe(n), g=new THREE.PlaneGeometry(o.w*e,o.h*e); g.translate(0,o.h*e/2-.07*e,0); const m=new THREE.Mesh(g,o.m); m.castShadow=m.receiveShadow=true; m.userData.h=o.h*e; return m };
 
 // pièces montées sur charnière : couchées, elles se lèvent quand on approche
 const pieces=[];
-function poser(n,x,z,e=1,o={}){ const m=plan(n,e), g=new THREE.Group(); g.position.set(x,sol(x)+(o.y||0),z); g.add(m); if(o.r) g.rotation.y=o.r; S.add(g); const q={g,m,x,a:-1.62,v:0,b:0,seuil:(o.s??8.5)+2.6,ph:alea(0,9),fige:o.fige,raide:o.raide||alea(55,95)}; q.arg=[n,z,e,o]; pieces.push(q); if(o.fige) q.a=0; return q }
+function poser(n,x,z,e=1,o={}){ const m=plan(n,e), tc=cache[n].tache; if(tc) tc.xs.push(x); const g=new THREE.Group(); g.position.set(x,sol(x)+(o.y||0),z); g.add(m); if(o.r) g.rotation.y=o.r; S.add(g); const q={g,m,x,a:-1.62,v:0,b:0,seuil:(o.s??8.5)+2.6,ph:alea(0,9),fige:o.fige,raide:o.raide||alea(55,95)}; q.arg=[n,z,e,o]; pieces.push(q); if(o.fige) q.a=0; return q }
 
 // sol plié
 { const xs=[]; for(let x=-26;x<=L+34;x+=.25) xs.push(x);
@@ -260,7 +332,7 @@ const TAILLE=[1,.98,.92,.92,.95,.88,.9,.82,.92,.92,.95,.88,.95,.95], EXTRA={1:['
 function pancarteDessin(i){ const e=ETAPES[i], ok=fini(i), w=270, t=[[i<13?'Étape '+(i+1):'Bonus',135,46,30,'M','#33162B','center'],[ok?'bouclée !':!nD(i)&&etat.j[i]?'promis…':nD(i)+' / '+e.d.length,135,82,26,'N',ok?'#0B5A53':'#33162B','center']];
   ART['pan'+i]={w,h:210,t,s:`<g stroke="#D9305F" stroke-width="5" stroke-linejoin="round"><path d="M122 100h26v104h-26z" fill="#F5AE82"/><path d="M8 22q0-14 14-14h206l36 47-36 47H22q-14 0-14-14z" fill="${ok?CH[chap(i)][1]:'#fff'}"/></g>`} }
 for(let i=0;i<N;i++){ const x=stX(i), q=poser('s'+(i+1),x+1.6,-1.15,TAILLE[i],{s:7.5,raide:62}); haltes[i]=q; if(EXTRA[i]) poser(EXTRA[i][0],x+1.6+cache['s'+(i+1)].w*TAILLE[i]/2+.75,-.95,EXTRA[i][1],{s:8.5}); pancarteDessin(i); const p=poser('pan'+i,x-2.9,-.95,.86,{s:9}); drapeaux[i]=p }
-pancarte=i=>{ pancarteDessin(i); const o=decoupe('pan'+i,true); drapeaux[i].m.material=o.m; if(drapeaux[i].jumeau) drapeaux[i].jumeau.m.material=o.m; drapeaux[i].v+=3 };
+pancarte=i=>{ pancarteDessin(i); const o=decoupe('pan'+i,true); const vieux=drapeaux[i].m.material; drapeaux[i].m.material=o.m; vieux.map.dispose(); vieux.dispose(); if(drapeaux[i].jumeau) drapeaux[i].jumeau.m.material=o.m; drapeaux[i].v+=3 };
 [[0,'Protéger'],[3,'Nettoyer'],[6,'Ranger'],[10,'Faire durer'],[13,'En bonus']].forEach(([i,n],c)=>{ ART['ch'+c]={w:430,h:300,t:[[n.toUpperCase(),215,68,n.length>9?46:52,'M','#33162B','center'],[LIEUX[lieu(stX(i))],215,103,26,'N','#33162B','center']],s:`<g stroke="#D9305F" stroke-width="5" stroke-linejoin="round"><path d="M60 110h24v184H60zM346 110h24v184h-24z" fill="#F5AE82"/><rect x="10" y="14" width="410" height="106" rx="14" fill="${CH[c][1]}"/></g>`}; poser('ch'+c,stX(i)-8.6,-1.7,1.05,{s:9}) });
 
 // flocons à attraper et pubs à renverser
@@ -278,38 +350,48 @@ const H=new THREE.Group(), corps=new THREE.Group(); H.add(corps); S.add(H);
 const hib=plan('hibou',.78), dodo=plan('dodo',.78), skA=plan('skis',.62), skB=plan('skis',.62), ech=plan('echarpe',.62), bA=plan('baton',.6), bB=plan('baton',.6);
 hib.position.set(0,.09,0); dodo.position.copy(hib.position); dodo.visible=false; skA.position.set(.12,-.06,.12); skB.position.set(-.05,-.02,-.12);
 { const g=ech.geometry=ech.geometry.clone(); g.computeBoundingBox(); g.translate(-g.boundingBox.max.x,-(g.boundingBox.max.y+g.boundingBox.min.y)/2,0) } ech.position.set(-.2,.96,-.04);
-for(const b of [bA,bB]){ const g=b.geometry=b.geometry.clone(); g.translate(0,-1.05,0) } bA.position.set(.58,.8,.1); bB.position.set(-.58,.8,-.08);
+bA.position.set(.58,.8,.1); bB.position.set(-.58,.8,-.08);
 corps.add(hib,dodo,ech,bA,bB); H.add(skA,skB);
 
 const luge=plan('luge',.66), masque=plan('masque',.78), cape=plan('cape',.95); luge.position.set(.08,-.03,.13);
 { const g=masque.geometry=masque.geometry.clone(); g.center(); masque.position.set(0,.985,.06); const h=cape.geometry=cape.geometry.clone(); h.computeBoundingBox(); h.translate(-h.boundingBox.max.x+.12,-h.boundingBox.max.y+.1,0); cape.position.set(-.05,.86,-.09) } corps.add(masque,cape); H.add(luge);
-let enLuge=false; equiper=()=>{ enLuge=a('0d0')&&!etat.ski; luge.visible=enLuge; skA.visible=skB.visible=bA.visible=bB.visible=!enLuge; masque.visible=a('4d1'); cape.visible=a('10d1'); $('bL').hidden=!a('0d0')||!joue; $('bL').textContent=enLuge?'Prendre les skis':'Prendre la luge' }; equiper();
+let enLuge=false; equiper=()=>{ enLuge=a('0d0')&&!etat.ski; luge.visible=enLuge; skA.visible=skB.visible=bA.visible=bB.visible=!enLuge; masque.visible=a('4d1'); cape.visible=a('10d1');
+  hib.material=decoupe(tenue('hibou')).m; dodo.material=decoupe(tenue('dodo')).m; const ce=porte('e'), ke='echarpe_'+ce[0]; if(!ART[ke]) ART[ke]={...ART.echarpe,s:ART.echarpe.s.split('#E5446D').join(ce[3])}; ech.material=decoupe(ke).m;
+  const s=porte('s')[3]; if(bA.userData.n!==s) for(const b of [bA,bB]){ const e=s==='baton'?.6:.8, q=plan(s,e); b.userData.n=s; b.material=q.material; b.geometry=q.geometry; b.geometry.translate(0,-q.userData.h+(s==='baton'?.2:.5),0) } }; equiper();
 
 // famille : une ou deux luges en bois tirées par la maman, un bébé par étape bouclée (7 par luge)
-const PLACES=[[.62,.5,.03],[.14,.5,.03],[-.34,.5,.03],[-.82,.5,.03],[.38,.86,-.04],[-.1,.86,-.04],[-.58,.86,-.04]];
+const PLACES=[[.62,.5,.03],[.14,.5,.03],[-.34,.5,.03],[-.82,.5,.03],[.38,.86,-.04],[-.1,.86,-.04],[-.58,.86,-.04],[-.1,1.2,-.1]];
 const corde=()=>{ const g=new THREE.PlaneGeometry(1,.045), m=new THREE.Mesh(g,mat({color:'#B3224F'})); S.add(m); return m };
 const luges=[0,1].map(i=>{ const g=new THREE.Group(), m=plan('traineau',.7); m.position.z=.09; g.add(m); S.add(g); g.visible=!i; return {g,d:2.75+i*2.65,r:0,y:0,corde:corde()} });
-const bebes=ETAPES.map((_,i)=>{ const g=new THREE.Group(), e=plan('bebe'+i%5,.42), d=plan('bebed'+i%5,.42); d.visible=false; g.add(e,d); g.visible=false; S.add(g); return {g,e,d,i,la:false,t:0,ph:i*1.7,clin:i%4,px:0,py:0,dx:0,dy:0} });
-let trace=[], premier=true;
-const hauteur=X=>{ let h=sol(X); for(let i=trace.length-1;i>0;i--){ const p=trace[i-1], q=trace[i]; if(X>=p[0]&&X<=q[0]&&q[0]-p[0]<1){ h=Math.max(h,lerp(p[1],q[1],(X-p[0])/(q[0]-p[0]||1))); break } } return h };
+const oeuf=plan('oeuf',.46); S.add(oeuf);
+const bebes=[-1,...ETAPES.keys()].map(i=>{ const q=i<0?2:i%5, g=new THREE.Group(), e=plan('bebe'+q,.42), d=plan('bebed'+q,.42); d.visible=false; g.add(e,d); g.visible=false; S.add(g); return {g,e,d,i,la:false,t:0,ph:i*1.7,clin:(i+1)%4,hop:0,px:0,py:0,dx:0,dy:0} });
+let trace=[], premier=true, cote=1, vire=1;   // cote : sens de marche de l’attelage, vire : demi-tour en cours (de -1 à 1)
+const hauteur=X=>{ let h=sol(X); for(let i=trace.length-1;i>0;i--){ const p=trace[i-1], q=trace[i]; if((X-p[0])*(X-q[0])<=0&&Math.abs(q[0]-p[0])<1){ h=Math.max(h,lerp(p[1],q[1],(X-p[0])/(q[0]-p[0]||1))); break } } return h };
 function piou(n=1){ for(let i=0;i<n;i++){ blip(1500+Math.random()*500,.06,i*.13); blip(2100+Math.random()*400,.07,i*.13+.05) } }
 function famille(dt){
-  const f=trace[trace.length-1]; if(!f||Math.abs(f[0]-x)>1.2){ trace=[[x,y]] } else if(x-f[0]>.04) trace.push([x,y]); else if(x<f[0]) while(trace.length&&trace[trace.length-1][0]>=x) trace.pop(); if(trace.length>400) trace.shift();
-  if(!question){ let k=0; for(const b of bebes){ const la=fini(b.i); if(la){ b.rang=k++; if(!b.la){ b.la=true; b.t=premier?1:0; b.dx=stX(b.i)+1.6; b.dy=sol(b.dx)+2.6; if(!premier) setTimeout(()=>piou(3),500) } } else b.la=false; b.g.visible=la } luges[1].g.visible=luges[1].corde.visible=k>7; premier=false }
-  let ax=x-.72, ay=y+(enLuge?.32:.52);
-  for(const l of luges){ const X=x-l.d, Y=hauteur(X)+.03, p=(hauteur(X+.7)-hauteur(X-.7))/1.4; l.x=X; l.y=Y; l.r+=(Math.atan(p)-l.r)*Math.min(1,dt*14); l.g.position.set(X,Y,.3); l.g.rotation.z=l.r;
-    const bx=X+1.12*Math.cos(l.r)-.42*Math.sin(l.r), by=Y+.42*Math.cos(l.r)+1.12*Math.sin(l.r), w=Math.hypot(ax-bx,ay-by); l.corde.position.set((ax+bx)/2,(ay+by)/2,.3); l.corde.rotation.z=Math.atan2(ay-by,ax-bx); l.corde.scale.x=w; ax=X-1.05; ay=Y+.4 }
+  // demi-tour : la luge repasse derrière la maman en pivotant comme une carte
+  const s=H.userData.s||1; if(s!==cote){ cote=s; trace=[] } vire=calme?cote:borne(vire+cote*dt/.65,-1,1); const c=Math.sin(vire*Math.PI/2), k1=Math.abs(c)<.06?.06*cote:c, saut=1-c*c;
+  const f=trace[trace.length-1], av=f?(x-f[0])*cote:0; if(!f||Math.abs(av)>1.2) trace=[[x,y]]; else if(av>.04) trace.push([x,y]); else if(av<0) while(trace.length&&(trace[trace.length-1][0]-x)*cote>=0) trace.pop(); if(trace.length>400) trace.shift();
+  if(!question){ let k=etat.c[ECH]?0:1; for(const b of bebes){ const la=b.i<0?!!etat.c[ECH]:fini(b.i); if(la){ b.rang=k++; if(!b.la){ b.la=true; b.t=premier||b.i<0?1:0; b.eclot=!premier&&b.i<0; b.dx=stX(b.i)+1.6; b.dy=sol(b.dx)+2.6; if(!premier) setTimeout(()=>piou(3),500) } } else b.la=false; b.g.visible=la } luges[1].g.visible=luges[1].corde.visible=k>7; premier=false }
+  let ax=x-.72*c, ay=y+(enLuge?.32:.52);
+  for(const l of luges){ const X=x-l.d*c, Y=hauteur(X)+.03+saut*.22, zl=.3-saut*.6, p=(hauteur(X+.7)-hauteur(X-.7))/1.4; l.x=X; l.y=Y; l.r+=(Math.atan(p)-l.r)*Math.min(1,dt*14); l.z=zl; l.g.position.set(X,Y,zl); l.g.rotation.z=l.r; l.g.scale.x=k1;
+    const u=1.12*c, bx=X+u*Math.cos(l.r)-.42*Math.sin(l.r), by=Y+.42*Math.cos(l.r)+u*Math.sin(l.r), w=Math.max(.01,Math.hypot(ax-bx,ay-by)); l.corde.position.set((ax+bx)/2,(ay+by)/2,zl); l.corde.rotation.z=Math.atan2(ay-by,ax-bx); l.corde.scale.x=w; ax=X-1.05*c; ay=Y+.4 }
   const v1=Math.abs(v), dort=v1<.1&&ouverte<0&&joue;
-  for(const b of bebes){ if(!b.la) continue; const l=luges[b.rang>6?1:0], [u,h,z]=PLACES[b.rang%7], sa=calme?0:(salto>0||air?Math.abs(Math.sin(temps*11+b.ph))*.16:v1>1?Math.abs(Math.sin(temps*7+b.ph))*.05:0), H1=h+sa, tx=l.x+u*Math.cos(l.r)-H1*Math.sin(l.r), ty=l.y+H1*Math.cos(l.r)+u*Math.sin(l.r);
-    if(b.t<1){ b.t=calme?1:Math.min(1,b.t+dt/1.15); const t=doux(b.t); b.g.position.set(lerp(b.dx,tx,t),lerp(b.dy,ty,t)+Math.sin(Math.PI*t)*1.9,.3+z+(1-t)*.5); b.g.rotation.z=-6.2832*(1-t); if(b.t===1){ jeter(tx,ty+.4,.5,8,['#fff','#F7C3D0'],2.5); blip(260,.08) } }
-    else { b.g.position.set(tx,ty,.3+z); b.g.rotation.z=l.r+(calme?0:Math.sin(temps*2.3+b.ph)*.05)+borne(-v*.012,-.1,.1) }
+  { const l=luges[0], [u0,h,z]=PLACES[0], u=u0*c; oeuf.visible=!etat.c[ECH]; oeuf.scale.x=k1; oeuf.position.set(l.x+u*Math.cos(l.r)-h*Math.sin(l.r),l.y+h*Math.cos(l.r)+u*Math.sin(l.r),l.z+z); oeuf.rotation.z=l.r+(calme?0:Math.sin(temps*17)*.13*Math.max(0,Math.sin(temps*1.1)-.55)) }
+  for(const b of bebes){ if(!b.la) continue; const l=luges[b.rang>6?1:0], [u0,h,z]=PLACES[b.rang>6?b.rang-7:b.rang], u=u0*c, sa=calme?0:(salto>0||air?Math.abs(Math.sin(temps*11+b.ph))*.16:v1>1?Math.abs(Math.sin(temps*7+b.ph))*.05:0), H1=h+sa+(b.hop>0?Math.sin(b.hop*Math.PI)*.5:0), tx=l.x+u*Math.cos(l.r)-H1*Math.sin(l.r), ty=l.y+H1*Math.cos(l.r)+u*Math.sin(l.r);
+    b.hop=Math.max(0,b.hop-dt*2.2); if(b.eclot){ b.eclot=false; b.hop=1; jeter(tx,ty+.4,.5,20,['#FBD9C3','#fff','#FBEE86'],4) }
+    if(b.t<1){ b.t=calme?1:Math.min(1,b.t+dt/1.15); const t=doux(b.t); b.g.position.set(lerp(b.dx,tx,t),lerp(b.dy,ty,t)+Math.sin(Math.PI*t)*1.9,l.z+z+(1-t)*.5); b.g.rotation.z=-6.2832*(1-t); if(b.t===1){ jeter(tx,ty+.4,.5,8,['#fff','#F7C3D0'],2.5); blip(260,.08) } }
+    else { b.g.scale.x=k1; b.g.position.set(tx,ty,l.z+z); b.g.rotation.z=l.r+(calme?0:Math.sin(temps*2.3+b.ph)*.05)+borne(-v*.012,-.1,.1) }
     b.clin-=dt; if(b.clin<0) b.clin=1.6+Math.random()*3.4; const f=b.clin<.13||dort; b.d.visible=f; b.e.visible=!f }
 }
+
+// toucher un bébé : il saute et dit son prénom
+toucher=(X,Y)=>{ const p=new THREE.Vector3(); let m=null, dm=innerHeight/2/(Math.tan(17*Math.PI/180)*dist)*.5+6; for(const b of bebes) if(b.la&&b.t>=1){ p.copy(b.g.position); p.y+=.45; p.project(cam); const d=Math.hypot((p.x+1)/2*innerWidth-X,(1-p.y)/2*innerHeight-Y); if(d<dm){ dm=d; m=b } } if(!m) return false; m.hop=1; reveil=temps+1; piou(2); bravo(nomDe(m.i)||'Sans prénom, pour l’instant'); return true };
 
 // neige, poudreuse et confettis de papier
 const disque=new THREE.CircleGeometry(.05,6), nNeige=calme?0:190, neige=new THREE.InstancedMesh(disque,new THREE.MeshBasicMaterial({color:'#ffffff'}),Math.max(1,nNeige)), fl=[]; neige.frustumCulled=false; neige.count=nNeige; S.add(neige); for(let i=0;i<nNeige;i++) fl.push({x:Math.random()*40-20,y:Math.random()*17-5,z:Math.random()*8-5,s:.5+Math.random()*1.1,p:Math.random()*9});
 const nC=170, conf=new THREE.InstancedMesh(new THREE.PlaneGeometry(.15,.11),new THREE.MeshBasicMaterial({color:'#fff',side:THREE.DoubleSide}),nC), cf=[]; conf.frustumCulled=false; S.add(conf); for(let i=0;i<nC;i++){ cf.push({v:0,x:0,y:0,z:0,a:0,b:0,c:0,r:0}); conf.setColorAt(i,new THREE.Color('#fff')) } let ic=0; const col=new THREE.Color();
-function jeter(x,y,z,n,cs,f){ for(let i=0;i<n;i++){ const c=cf[ic]; Object.assign(c,{v:1,x,y,z,a:(Math.random()-.5)*f,b:Math.random()*f*.9+1,c:(Math.random()-.4)*f*.4,r:Math.random()*6}); conf.setColorAt(ic,col.set(cs[i%cs.length])); ic=(ic+1)%nC } conf.instanceColor.needsUpdate=true }
+function jeter(x,y,z,n,cs,f){ reveil=temps+2.5; for(let i=0;i<n;i++){ const c=cf[ic]; Object.assign(c,{v:1,x,y,z,a:(Math.random()-.5)*f,b:Math.random()*f*.9+1,c:(Math.random()-.4)*f*.4,r:Math.random()*6}); conf.setColorAt(ic,col.set(cs[i%cs.length])); ic=(ic+1)%nC } conf.instanceColor.needsUpdate=true }
 const CS=['#E5446D','#FBEE86','#6EC1E4','#2AA198','#F5AE82'];
 fete=i=>{ const x=stX(i); jeter(x+.5,sol(x)+3,.6,70,CS,7); haltes[i].v+=7; haltes[i].saute=1 };
 
@@ -322,6 +404,18 @@ function boucler(){ x-=L; y-=D; for(const p of trace){ p[0]-=L; p[1]-=D } cx-=L;
   for(const f of flocons) if(f.x<L-24) f.pris=f.jumeau?f.jumeau.pris:0; for(const f of flocons) if(f.x>L-24) f.pris=0;
   etat.tour=(etat.tour||1)+1; const g=etat.vu[GEANT]; etat.vu={[GEANT]:g}; let r=0; for(let i=0;i<N;i++) if(fini(i)) etat.vu[i]=1; else { r++; delete etat.o['p'+i] }
   ou=0; bravo(r?`Tour ${etat.tour} ! Je t’arrête là où il reste à faire.`:`Tour ${etat.tour}, tout est fait : profite !`); [392,494,587,784].forEach((f,i)=>blip(f,.2,i*.1)); garder() }
+// tas de neige du départ : on ne part à gauche qu'après avoir atteint l'étape 7 une première fois
+const VERROU=6, tas=plan('tas',1), MUR=2.4; tas.position.set(-.75,sol(-.75)-.12,.12); S.add(tas); let cogne=0;
+if(etat.libre===undefined&&((etat.tour||1)>1||x>stX(VERROU)-3||etat.vu[VERROU]||ETAPES.some((_,i)=>i>=VERROU&&fini(i)))) etat.libre=1;
+function deneiger(){ etat.libre=1; garder() }   // en silence : le joueur est loin du tas
+function reculer(){ x+=L; y+=D; for(const p of trace){ p[0]+=L; p[1]+=D } cx+=L; cy+=D; for(const f of fl) f.x+=L; for(const c of cf){ c.x+=L; c.y+=D }
+  for(const p of pieces) if(p.jumeau){ p.jumeau.a=p.a; p.jumeau.v=p.v } else if(p.x>L-60&&p.x<L-24&&!p.fige&&!p.ko){ p.a=0; p.v=0 }
+  for(const f of flocons) if(f.jumeau) f.jumeau.pris=f.pris;
+  etat.tour=Math.max(1,(etat.tour||1)-1); ou=lieu(x); garder() }
+// une étape laissée derrière soi, et la famille a faim
+let passe=Math.floor((x-3.2-X0)/PAS), affame=0, occupe=0;
+function faim(){ const q=Math.floor((x-3.2-X0)/PAS); if(q===passe) return; const suit=q===passe+1&&v>0; passe=q; if(!suit||q<0||q>11||fini(q)) return; const P=petits(); if(!P.length) return;
+  const i=P[affame++%P.length], b=bebes.find(b=>b.i===i), nom=nomDe(i); bravo(`Attention, ${nom||'ton bébé'} va mourir de faim si tu ne remplis pas les étapes !`,4200); occupe=temps+3.8; if(b) b.hop=1; [988,784,587].forEach((f,k)=>blip(f,.16,k*.15)) }
 function pas(dt){
   let ac=0; const dir=(T.d-T.g)||(Math.abs(molette)>.3?Math.sign(molette):0)||(auto?1:0);
   if(joue&&!bloque) ac=dir*(air?7:enLuge?18:15); molette*=Math.pow(.05,dt);
@@ -330,27 +424,39 @@ function pas(dt){
   // arrêt à chaque nouvelle halte
   const i=Math.round((x-X0)/PAS), sx=stX(i), id=x>XG-6&&x<XG+3?GEANT:i, cible=id===GEANT?XG:i>=0&&i<=N?sx-.9:1e9;
   if(joue&&i>=0&&i<=N&&!etat.vu[id]&&v>0&&x<cible+.4){ const r=cible-x; if(r<5) v=Math.min(v,Math.max(.0,r*2.4)+.25); if(r<.12){ etat.vu[id]=1; v=0; auto=false; bloque=true; molette=0; ouvrir(id); garder() } }
-  else if(joue&&ouverte!==99){ const pr=i>=0&&i<=N&&Math.abs(x-cible)<2.4; if(pr&&congedie!==id&&Math.abs(v)<2&&ouverte!==id) ouvrir(id); if(!pr&&ouverte>=0){ const s=ouverte; fermer(); if(s<12&&!nD(s)&&!etat.o['p'+s]){ etat.j[s]=1; etat.o['p'+s]=1; pancarte(s); bravo('Je te vois filer sans rien faire.') } } if(!pr) congedie=-1; }
-  if(joue&&ouverte===99&&Math.abs(v)>2) fermer();
-  const nx=Math.max(x+v*dt,2.2); if(nx===2.2) v=0; x=nx; if(x>L+4) boucler();
+  else if(joue&&ouverte<90){ const pr=i>=0&&i<=N&&Math.abs(x-cible)<2.4; if(pr&&congedie!==id&&Math.abs(v)<2&&ouverte!==id) ouvrir(id); if(!pr&&ouverte>=0){ const s=ouverte; fermer(); if(s<12&&!nD(s)&&!etat.o['p'+s]){ etat.j[s]=1; etat.o['p'+s]=1; pancarte(s); if(!petits().length) bravo('Je te vois filer sans rien faire.') } } if(!pr) congedie=-1; }
+  if(joue&&ouverte>=90&&Math.abs(v)>2) fermer();
+  x+=v*dt; cogne-=dt;
+  if(!etat.libre){ if(Math.abs(x-stX(VERROU)+.9)<1.2) deneiger(); else if(x<MUR){ x=MUR; if(v<-1){ jeter(x-1.3,y+.9,.5,16,['#fff','#BFE3F3'],4); blip(130,.1); blip(98,.16,.05); v=Math.min(2.2,-v*.45) } else v=Math.max(0,v); if(cogne<=0){ cogne=5; bravo('Trop de neige par ici ! La piste part à droite.') } } }
+  if(x>L+4){ etat.libre=1; boucler() } else if(x<1.6&&etat.libre) reculer();
   if(saut>0){ saut-=dt; if(joue&&!air){ vy=7.6+Math.max(0,pente(x)*v)*.6; air=true; y+=.02; saut=0; blip(430,.12); blip(620,.1,.05) } else if(joue&&air&&!salto&&y-sol(x)>.55){ salto=6.2832; vrille=1; saut=0; blip(880,.14) } }
+  if(joue) faim();
   const s=sol(x);
-  if(air){ vy-=19*dt; if(T.s&&vy<-1.7&&a('10d1')) vy=-1.7; y+=vy*dt; if(y<=s){ y=s; air=false; if(vy<-3){ jeter(x,y+.1,.5,9,['#fff','#BFE3F3'],3); blip(150,.07) } vy=0; if(vrille){ if(salto<=1.2){ etat.f+=3; $('nF').textContent=etat.f; bravo('Salto ! +3 flocons'); jeter(x,y+1.2,.5,26,CS,6); sonSalto(); if(bebes.some(b=>b.la)) setTimeout(()=>piou(4),650) } else { blip(196,.16); blip(147,.24,.1) } vrille=0; salto=0 } } }
+  if(air){ vy-=19*dt; if(T.s&&vy<-1.7&&a('10d1')) vy=-1.7; y+=vy*dt; if(y<=s){ y=s; air=false; if(vy<-3){ jeter(x,y+.1,.5,9,['#fff','#BFE3F3'],3); blip(150,.07) } vy=0; if(vrille){ if(salto<=1.2){ etat.f+=3; $('nF').textContent=solde(); bravo('Salto ! +3 flocons'); jeter(x,y+1.2,.5,26,CS,6); sonSalto(); if(bebes.some(b=>b.la)) setTimeout(()=>piou(4),650) } else { blip(196,.16); blip(147,.24,.1) } vrille=0; salto=0 } } }
   else { const vs=pente(x)*v; const s2=sol(x+v*dt*2); if(v>5&&vs>1.3&&s2<s+vs*dt*2-.012){ air=true; vy=vs*1.15 } y=s }
   if(!air&&Math.abs(v)>5.5&&Math.random()<dt*16) jeter(x-Math.sign(v)*.8,y+.05,.4,1,['#fff'],2.2);
   // flocons, pubs
-  for(const f of flocons) if(!f.pris&&Math.abs(f.x-x)<.62&&Math.abs(f.y-(y+.85))<.95){ f.pris=1; etat.f++; $('nF').textContent=etat.f; jeter(f.x,f.y,.4,7,['#fff','#F7C3D0'],3); blip(880+Math.random()*200,.09); garder() }
+  for(const f of flocons) if(!f.pris&&Math.abs(f.x-x)<.62&&Math.abs(f.y-(y+.85))<.95){ f.pris=1; etat.f++; $('nF').textContent=solde(); jeter(f.x,f.y,.4,7,['#fff','#F7C3D0'],3); blip(880+Math.random()*200,.09); garder() }
   for(const p of pubs) if(!p.ko&&p.a>-.7&&Math.abs(p.x-x)<(a('4d1')?4.2:.72)&&y<p.g.position.y+(a('4d1')?9:1.25)){ p.ko=1; p.v=-9; etat.p++; $('nP').textContent=etat.p; if(!a('4d1')) v*=.72; jeter(p.x,p.g.position.y+1,.5,16,CS,5); blip(240,.1); blip(180,.14,.08); garder() }
-  const lx=lieu(x); if(joue&&lx!==ou){ if(ou>=0) bravo(LIEUX[lx]); ou=lx; jouerAir(lx) }
+  const lx=lieu(x); if(joue&&lx!==ou){ if(ou>=0&&temps>occupe) bravo(LIEUX[lx]); ou=lx; jouerAir(lx) }
   if(i!==ici){ ici=i; if(joue) majPiste() }
 }
-let lent=0, allege=false;
+let reveil=0, pair=0, fige=false, mes={t:0,n:0}, depart=null;   // mes : mesure en cours, depart : qualité et durée d'image avant d'alléger
+function regler3D(n){ niveau=n; GL.setPixelRatio(densite()); const t=n>1?1024:2048; if(sun.shadow.mapSize.x!==t){ sun.shadow.mapSize.set(t,t); if(sun.shadow.map){ sun.shadow.map.dispose(); sun.shadow.map=null } } sun.castShadow=n<3; taille(); try{ localStorage.setItem(CLQ,n) }catch(e){} }
+// machine modeste : on allège par paliers jusqu'à retrouver de la fluidité ; si rien n'y fait (écran à 30 Hz, mode éco), on rend la belle image
+function mesurer(ms){ if(fige||ms>250) return; mes.t+=ms; if(++mes.n<8||mes.t<1200) return; const m=mes.t/mes.n; mes={t:0,n:-6};
+  if(m<22.5){ depart=null; return }
+  if(niveau<3){ if(!depart) depart={n:niveau,m}; let k=niveau+1; while(k<2&&Math.min(devicePixelRatio||1,FINESSE[k])===Math.min(devicePixelRatio||1,FINESSE[niveau])) k++; return regler3D(k) }
+  fige=true; if(depart&&m>depart.m*.88) regler3D(depart.n) }
+if(niveau) regler3D(niveau);
 function image(ms){
-  requestAnimationFrame(image); const brut=(ms-t0)/1000||0, dt=Math.min(.05,brut); t0=ms;
-  // machine modeste : on allège l'image plutôt que de saccader
-  if(!allege&&temps>2&&brut<.5){ lent=lent*.97+brut*.03; if(lent>.03){ allege=true; GL.setPixelRatio(1); sun.shadow.mapSize.set(1024,1024); if(sun.shadow.map){ sun.shadow.map.dispose(); sun.shadow.map=null } taille() } }
-  avancer(dt);
+  requestAnimationFrame(image);
+  // à l'arrêt, 30 images par seconde suffisent : la batterie dit merci
+  const repos=Math.abs(v)<.05&&!air&&!salto&&Math.abs(vire)===1&&temps>reveil; if(repos&&ms-t0<30) return;
+  const brut=ms-t0; t0=ms; if(!repos&&joue&&mes.n<0){ mes.n++; mes.t=0 } else if(!repos&&joue) mesurer(brut);
+  avancer(Math.min(.05,brut/1000||0));
 }
+const outil=new THREE.Object3D();
 function avancer(dt,muet){
   temps+=dt; for(let r=dt;r>1e-5;r-=1/90) pas(Math.min(r,1/90)); etat.x=x;
   // papier animé image par image, comme un petit film
@@ -364,18 +470,18 @@ function avancer(dt,muet){
   for(const t of trains){ if(!calme) t.x+=dt*2.1; if(t.x>t.b) t.x=t.a; const u=borne(Math.min(t.x-t.a,t.b-t.x)/2,.001,1); t.m.scale.setScalar(u); t.m.position.set(t.x,sol(t.x)+.02+(change?0:.0),-4.85); t.m.rotation.z=Math.atan(pente(t.x)); t.m.visible=Math.abs(t.x-cx)<28 }
   for(const f of flocons){ f.m.visible=!f.pris&&Math.abs(f.x-cx)<20; if(f.m.visible){ f.m.rotation.z=calme?0:temps*.6+f.ph; f.m.position.y=f.y+(calme?0:Math.sin(temps*2+f.ph)*.08) } }
   // chouette
-  H.position.set(x,y+.04,.3); let ang=air?borne(vy*.045,-.35,.35):Math.atan(pente(x)); if(salto>0){ salto=Math.max(0,salto-dt*9.5); } rot+=(ang-rot)*Math.min(1,dt*12); const tour=rot+(salto?6.2832-salto:0); H.rotation.z=tour; if(salto){ H.position.x+=.85*Math.sin(tour); H.position.y+=.85*(1-Math.cos(tour)) }
-  const vit=Math.abs(v)/9; corps.rotation.z=-borne(v*.022,-.16,.2); corps.scale.y=1+(air?.05:-.03*vit+(calme?0:Math.sin(temps*2.2)*.012)); corps.position.y=enLuge?.4:0; cape.rotation.z=lerp(-.12,-.95,air?1:Math.min(1,vit*1.2))+(calme?0:Math.sin(temps*8)*.06); masque.visible=a('4d1');
-  const sens=v<-.4?-1:v>.4?1:H.userData.s||1; H.userData.s=sens; H.scale.x+=(sens-H.scale.x)*Math.min(1,dt*14); if(Math.abs(H.scale.x)<.05) H.scale.x=.05*sens;
+  H.position.set(x,y+.04,.3); const s0=H.userData.s||1; let ang=air?borne(vy*.045,-.35,.35)*s0:Math.atan(pente(x)); if(salto>0){ salto=Math.max(0,salto-dt*9.5); } rot+=(ang-rot)*Math.min(1,dt*12); const tour=rot+(salto?(6.2832-salto)*s0:0); H.rotation.z=tour; if(salto){ H.position.x+=.85*Math.sin(tour); H.position.y+=.85*(1-Math.cos(tour)) }
+  const vit=Math.abs(v)/9; corps.rotation.z=-borne(Math.abs(v)*.022,0,.2); corps.scale.y=1+(air?.05:-.03*vit+(calme?0:Math.sin(temps*2.2)*.012)); corps.position.y=enLuge?.4:0; cape.rotation.z=lerp(-.12,-.95,air?1:Math.min(1,vit*1.2))+(calme?0:Math.sin(temps*8)*.06); masque.visible=a('4d1');
+  const sens=ouverte>=0?1:v<-.4?-1:v>.4?1:H.userData.s||1; H.userData.s=sens; H.scale.x+=(sens-H.scale.x)*Math.min(1,dt*14); if(Math.abs(H.scale.x)<.05) H.scale.x=.05*sens;
   ech.rotation.z=(calme?0:Math.sin(temps*9)*(.06+.12*vit))+lerp(1.05,.1,Math.min(1,vit*1.5)); const pou=!air&&vit>.15&&vit<.85?Math.sin(temps*7):0; bA.rotation.z=-.12-.5*vit+pou*.35; bB.rotation.z=-.2-.55*vit+pou*.35;
   clin-=dt; if(clin<0) clin=2+Math.random()*3; dodo.visible=clin<.13; hib.visible=!dodo.visible;
-  famille(dt);
+  famille(dt); tas.visible=!etat.libre;
   // confettis, neige
-  const o=new THREE.Object3D(); cf.forEach((c,i)=>{ if(c.v){ c.b-=8*dt; c.a*=.985; c.x+=c.a*dt; c.y+=Math.max(c.b,-2.2)*dt; c.z+=c.c*dt; c.r+=dt*6; if(c.y<sol(c.x)-.02) c.v=0; o.position.set(c.x,c.y,c.z); o.rotation.set(c.r,c.r*.7,c.r*.4); o.scale.setScalar(1) } else o.scale.setScalar(0); o.updateMatrix(); conf.setMatrixAt(i,o.matrix) }); conf.instanceMatrix.needsUpdate=true;
+  const o=outil; cf.forEach((c,i)=>{ if(c.v){ c.b-=8*dt; c.a*=.985; c.x+=c.a*dt; c.y+=Math.max(c.b,-2.2)*dt; c.z+=c.c*dt; c.r+=dt*6; if(c.y<sol(c.x)-.02) c.v=0; o.position.set(c.x,c.y,c.z); o.rotation.set(c.r,c.r*.7,c.r*.4); o.scale.setScalar(1) } else o.scale.setScalar(0); o.updateMatrix(); conf.setMatrixAt(i,o.matrix) }); conf.instanceMatrix.needsUpdate=true;
   if(nNeige){ o.rotation.set(0,0,0); fl.forEach((f,i)=>{ f.y-=dt*f.s*.9; f.x+=dt*(Math.sin(temps+f.p)*.3-.2); if(f.y<-5.5) f.y+=17; const px=((f.x-cx+20)%40+40)%40-20+cx; o.position.set(px,cy+f.y+2,f.z); o.scale.setScalar(f.s); o.updateMatrix(); neige.setMatrixAt(i,o.matrix) }); neige.instanceMatrix.needsUpdate=true }
   // caméra
   const w=innerWidth,h=innerHeight, haut=w<=820||w<h, tan=Math.tan(17*Math.PI/180); const but=haut?Math.max(ouverte>=0||!joue?20:15,Math.min(31,9.6/(2*tan*w/h))):18; dist+=(but-dist)*Math.min(1,dt*3); const ppu=h/(2*tan*dist);
-  let ox=joue?(haut?.35:luges[1].g.visible?1.2:2.1):(haut?0:-w*.17/ppu+0), oy=0; if(ouverte>=0){ if(haut){ ox=1.0; oy=-h*.315/ppu } else ox=.75+Math.min(500,w*.46)/2/ppu } else if(!joue&&haut) oy=-h*.475/ppu;
+  let ox=joue?(haut?.35:luges[1].g.visible?1.2:2.1)*Math.sin(vire*Math.PI/2):(haut?0:-w*.17/ppu+0), oy=0; if(ouverte>=0){ if(haut){ ox=1.0; oy=-h*.315/ppu } else ox=.75+Math.min(500,w*.46)/2/ppu } else if(!joue&&haut) oy=-h*.475/ppu;
   const e=calme?1:Math.min(1,dt*3.4); dx+=(ox+borne(v*.16,-1,1.3)-dx)*e; dy+=(oy-dy)*e; cx+=(x-cx)*Math.min(1,dt*9); cy+=(y-cy)*Math.min(1,dt*(air?3:6));
   const px=cx+dx, py=cy+dy+2.55; cam.position.set(px,py+1.0,dist); cam.lookAt(px+borne(v*.03,-.3,.3),py-.1,0);
   mur.position.set(px,py,-6.4); { const q=cx+2; let l=rang(q-7), m=rang(q+7), t=0; if(l!==m) t=doux((q-(BORD[l]-7))/14); l%=8; m%=8; teinte.copy(CIEL[l]).lerp(CIEL[m],t); mur.material.color.copy(teinte); S.background.copy(teinte); amb.color.copy(LUM[l]).lerp(LUM[m],t) } murT.offset.set((px/4)%1,(py/4)%1);
@@ -383,12 +489,18 @@ function avancer(dt,muet){
   // fondu d'entrée doux, fondu de sortie plus long ; en l'air, la glisse s'éteint
   if(musique) musique.gain.setTargetAtTime(ouverte>=0?.5:.8,AC.currentTime,.4);
   if(glisse){ const c=air||vit<.05?0:Math.min(1.3,vit)*.06; glisse.g.setTargetAtTime(c,AC.currentTime,c>glisse.g.value?.18:air?.1:.4); glisse.f.setTargetAtTime(900+vit*1700,AC.currentTime,.2) }
-  if(!muet) GL.render(S,cam);
+  if(!muet){ if(++pair%2||pair<4) GL.shadowMap.needsUpdate=true; GL.render(S,cam) }
 }
-$('jeu').addEventListener('webglcontextlost',e=>e.preventDefault());
-window.__jeu={avancer,L,sol,get x(){return x},T,aller,poser:v0=>{x=v0;y=sol(x);cx=x;cy=y},v:()=>v};
-polices.then(()=>Promise.all(attente)).then(()=>{ document.body.dataset.pret=1; if(!location.hash.includes('test')) requestAnimationFrame(image) });
+$('jeu').addEventListener('webglcontextlost',e=>e.preventDefault()); $('jeu').addEventListener('webglcontextrestored',()=>{ garder(); location.reload() });
+window.__jeu={GL,S,niv:()=>[niveau,GL.getPixelRatio(),fige],mesurer,avancer,L,sol,get x(){return x},T,aller,poser:v0=>{x=v0;y=sol(x);cx=x;cy=y},v:()=>v};
+{ const loin=t=>t.xs.length?Math.min(...t.xs.map(X=>Math.abs(X-x))):0, vite=file.filter(t=>loin(t)<36), reste=file.filter(t=>!vite.includes(t)); lance=true;
+  const pause=()=>new Promise(ok=>window.requestIdleCallback?requestIdleCallback(ok,{timeout:120}):setTimeout(ok,30));
+  Promise.all(vite.map(t=>t.faire())).then(async()=>{ if(!location.hash.includes('test')){ avancer(.001); requestAnimationFrame(ms=>{ t0=ms; image(ms); pret() }) } else pret();
+    while(reste.length){ await pause(); let k=0; for(let i=1;i<reste.length;i++) if(loin(reste[i])<loin(reste[k])) k=i; await reste.splice(k,1)[0].faire() } document.body.dataset.complet=1 }) }
 }
-setInterval(garder,4000); addEventListener('pagehide',garder);
+setInterval(()=>{ if(!document.hidden) garder() },4000);
+// jeu ouvert dans deux onglets : celui qui dort reprend la partie de l'autre, au lieu de l'écraser
+addEventListener('storage',e=>{ if(e.key!==CLE||!e.newValue||!document.hidden) return; try{ const X=etat.x; etat=Object.assign(neuf(),JSON.parse(e.newValue)); etat.x=X; if(joue){ fermer(); majPiste(); equiper(); for(let i=0;i<N;i++) pancarte(i) } }catch(_){} });
+ addEventListener('pagehide',garder);
 window.claude?.hot?.snapshot?.(()=>({etat,joue}));
 }
