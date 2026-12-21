@@ -472,7 +472,7 @@ function ouvrir(i) {
   // Une zone secrète : en-tête, gestes « D'abord »,
   // matériel, bloc « Pour aller plus loin », la chouette, puis les boutons.
   carte.innerHTML=`<article style="--pc:${couleurPale}" aria-label="${etape.t}"><header><small><span>${nomChapitre} · zone ${lettre(i)}</span><span class="nb">≈ ${etape.u}</span></small><h2>${etape.t}</h2><p>${etape.p}</p></header>
-  <div class="corps">${i===NB_PRINCIPALES+1?'<p class="note">Ici, plus personne ne te tient la main. Rien n’est obligatoire, et tout prend plus de temps.</p>':''}<div class="abord"><h3>D’abord <i>si tu ne fais que ça, c’est déjà bien</i></h3>${etape.d.map((t,j)=>caseACocher(i+'d'+j,t)).join('')}</div>
+  <div class="corps">${i===NB_PRINCIPALES+1?'<p class="note">Ici, plus personne ne te tient la main. Rien n’est obligatoire, et tout prend plus de temps.</p>':''}<div class="abord"><h3>D’abord <i>${etapeBouclee(i)?'c’est bouclé, bravo':'au bout, un bébé chouette'}</i></h3>${etape.d.map((t,j)=>caseACocher(i+'d'+j,t)).join('')}</div>
   <p class="note"><strong>Il te faut :</strong> ${etape.n}</p>${etape.w?`<p class="note">${etape.w}</p>`:''}
   <details class="plus" ${etapeBouclee(i)?'open':''}><summary><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3.400" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9l7 7 7-7"/></svg><span><b>Pour aller plus loin</b><i>${etape.s.map(s=>s[0]).join(', ')}</i></span><em id="suiteN">${nbBonusFaits(i)} / ${nbBonus}</em></summary>${etape.s.map((s,a)=>`<h3>${s[0]}</h3>${s[1].map((t,j)=>caseACocher(i+'s'+a+'_'+j,t)).join('')}`).join('')}${etape.i?`<p class="note">${etape.i}</p>`:''}</details></div>
   <div id="hibou" hidden></div><footer><button data-a="fermer">Fermer</button><button class="go" data-a="suite">Continuer →</button></footer></article>`;
@@ -490,6 +490,14 @@ function gesteCourant(i) {
   return reste < 0 ? null : i + 'd' + reste;
 }
 
+// Où se passe le geste : l'étiquette au-dessus de son titre
+const trait = d => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
+const ORDI = trait('M5 5h14v10H5zM2 19h20'), TEL = trait('M7 2.500h10v19H7zM11 18h2');
+const OU = { ordi: ORDI + 'Sur ton ordi', tel: TEL + 'Sur ton téléphone', deux: ORDI + 'Ordi ou téléphone', papier: trait('M6 3h12v18H6zM9 8h6M9 12h6') + 'Sur papier' };
+const etiquette = lieu => OU[lieu] ? `<span class="ou">${OU[lieu]}</span>` : '';
+// Les gestes dont on a déjà ouvert le lien : leur bouton « C'est fait » passe devant
+const liensOuverts = new Set();
+
 // Dessine la carte de l'étape i : ce qui est fait, puis UN geste, son
 // bouton, et de quoi creuser, toujours replié.
 function renduEtape(i, sansAnimation) {
@@ -500,16 +508,18 @@ function renduEtape(i, sansAnimation) {
   const savoir = etape.k.filter(q => bouclee || q[0] === j).map(([, question, reponse, b]) => pli(question, `<p>${reponse}</p>${b?lienOfficiel('', [b[0], b[2]]):''}`)).join('');
 
   let geste;
-  if (k === ECHAUFFEMENT) geste = `<div class="geste echauf">${dessin('oeuf')}<div><small>Échauffement</small><h3>${TEXTE_ECHAUFFEMENT[0]}</h3><p>${TEXTE_ECHAUFFEMENT[1]}</p></div></div>`;
+  if (k === ECHAUFFEMENT) geste = `<div class="geste echauf">${dessin('oeuf')}<div><small>Échauffement ${etiquette('tel')}</small><h3>${TEXTE_ECHAUFFEMENT[0]}</h3><p>${TEXTE_ECHAUFFEMENT[1]}</p></div></div>`;
   else if (k) {
     const [phrase, b, plus] = etape.g[j];
-    geste = `<div class="geste"><small>Geste ${j+1} sur ${etape.d.length}</small><h3>${etape.d[j]}</h3><p>${phrase}</p>${b?lienOfficiel(k, [b[0], b[2]]):''}${plus?`<div class="${plus.length>1?'cas':''}">${plus.map(([titre, texte, boutons]) => pli(titre, `<p>${texte}</p>${boutons.map(q => lienOfficiel('', [q[0], q[2]])).join('')}`)).join('')}</div>`:''}</div>`;
+    geste = `<div class="geste"><small>Geste ${j+1} sur ${etape.d.length} ${etiquette(etape.o[j])}</small><h3>${etape.d[j]}</h3><p>${phrase}</p>${b?lienOfficiel(k, [b[0], b[2]]):''}${plus?`<div class="${plus.length>1?'cas':''}">${plus.map(([titre, texte, boutons]) => pli(titre, `<p>${texte}</p>${boutons.map(q => lienOfficiel('', [q[0], q[2]])).join('')}`)).join('')}</div>`:''}</div>`;
   } else geste = i === 3 ?
     '<div class="geste"><h3>Tu as fait l’essentiel.</h3><p>Tu peux t’arrêter là, et être fier. Ou continuer, un soir où il neige.</p></div>' :
     '<div class="geste"><h3>C’est bouclé.</h3><p>La chouette est fière. Elle ne le dira pas.</p></div>';
 
+  // Tant qu'on n'a pas ouvert le lien, c'est lui le bouton principal ; « C'est fait » reste discret
+  const aOuvrir = j >= 0 && (etape.g[j][1] || etape.g[j][2]?.length > 1) && !liensOuverts.has(k);
   const pied = k ?
-    `<button data-a="${k===ECHAUFFEMENT?'passer':'plustard'}" ${sansAnimation?'':'disabled'}>${k===ECHAUFFEMENT?'Passer':'Plus tard'}</button><button class="go" data-fait="${k}">C’est fait ✓</button>` :
+    `<button data-a="${k===ECHAUFFEMENT?'passer':'plustard'}" ${sansAnimation?'':'disabled'}>${k===ECHAUFFEMENT?'Passer':'Plus tard'}</button><button class="${aOuvrir?'':'go'}" data-fait="${k}">C’est fait ✓</button>` :
     i === 3 ? '<button data-a="chalet">M’arrêter là</button><button class="go" data-a="suite">Continuer à skier →</button>' :
     `<button data-a="fermer">Fermer</button><button class="go" data-a="suite">Continuer →</button>`;
 
@@ -529,7 +539,7 @@ function geants() {
   const lignes = [['Mots de passe de Chrome', 'Bitwarden', '0d1'], ['Chrome', 'Firefox et uBlock Origin', '1d2'], ['Word, Excel, Google Docs', 'LibreOffice', '2d0'], ['Gmail', 'Proton Mail', '4d0']];
   const vaincus = lignes.slice(0, 3).filter(l => estFait(l[2])).length;
   $('carte').innerHTML=`<article style="--pc:#D3D0DD"><header><small><span>La ville des géants</span></small><h2>Quitter les géants</h2><p>Ici, tout est gratuit, et tout te regarde. Tu ne fais que passer.</p></header>
-  <div class="corps">${vaincus===3?'<p class="note">Trois géants de moins. Ils ne t’ont pas vu passer.</p>':''}<div class="bilan">${lignes.map(([service, outil, k]) => `<button data-va="${parseInt(k)}" class="${estFait(k)?'ok':''}"><span>${service}</span><b>${outil}</b><i>${estFait(k)?'Fait ✓':parseInt(k)>3?'C’est la suite':'Y retourner'}</i></button>`).join('')}</div>
+  <div class="corps">${vaincus===3?'<p class="note"><b>Et fuck les géants du Net !</b> Trois de moins. Ils ne t’ont pas vu passer.</p>':''}<div class="bilan">${lignes.map(([service, outil, k]) => `<button data-va="${parseInt(k)}" class="${estFait(k)?'ok':''}"><span>${service}</span><b>${outil}</b><i>${estFait(k)?'Fait ✓':parseInt(k)>3?'C’est la suite':'Y retourner'}</i></button>`).join('')}</div>
   ${pli('C’est qui, les géants ?', '<p>Google, Apple, Meta, Amazon et Microsoft. Ils gardent nos mails, nos photos et nos trajets. Plus tout est chez eux, plus il est dur d’en partir.</p>')}${pli('Tous les remplaçants', `<h3>Ensuite</h3>${puces(GEANTS.b)}<h3>Quand tu veux</h3>${puces(GEANTS.c)}<p>† Gratuit, mais pas entièrement open source.</p>`)}</div>
   <footer><button data-a="fermer">Fermer</button><button class="go" data-a="suite">Continuer →</button></footer></article>`;
 }
@@ -544,12 +554,12 @@ function arrivee() {
   const s = n => n > 1 ? 's' : '';  // un « s » au pluriel
   const manque = ETAPES.findIndex((_, i) => i < NB_PRINCIPALES && !etapeBouclee(i));  // la première étape à finir (-1 : aucune)
   const tout = manque < 0;
-  const nerd = `<div class="grotte"><h3>Tu te sens un peu nerd ?</h3><p>La piste continue à droite, dans la grotte. Au bout, une montagne. Rien d’obligatoire.</p>${tout?'':'<button data-a="grotte">Entrer dans la grotte →</button>'}</div>`;
+  const nerd = `<div class="grotte"><h3>Tu te sens un peu nerd ?</h3><p>La piste continue à droite, dans la grotte. Au bout, une montagne. Rien d’obligatoire.</p></div>`;
 
-  $('carte').innerHTML=`<article style="--pc:#FBEE86"><header><small><span>Arrivée</span></small><h2>${tout?'C’est super, tout est fait !':nbGestes?'Un chocolat chaud':'Un chocolat tiède'}</h2><p>${tout?'Installe-toi, tu l’as mérité. ':''}${nbGestes?`${nbBouclees} étape${s(nbBouclees)} bouclée${s(nbBouclees)}, ${nbGestes} geste${s(nbGestes)} fait${s(nbGestes)}, ${etat.f} flocon${s(etat.f)} et ${etat.p} pub${s(etat.p)} au tapis.${bebesNes().length?` ${pluriel(bebesNes().length,'bébé')} au chaud.`:''}`:`Zéro geste, ${etat.f} flocon${s(etat.f)}. Belle descente. Et tes mots de passe, on en parle ?`}</p></header>
+  $('carte').innerHTML=`<article style="--pc:#FBEE86"><header><small><span>Arrivée</span></small><h2>${tout?'C’est super, tout est fait\u00a0!':nbGestes?'Un chocolat chaud':'Un chocolat tiède'}</h2><p>${tout?'Installe-toi, tu l’as mérité. ':''}${nbGestes?`${nbBouclees} étape${s(nbBouclees)} bouclée${s(nbBouclees)}, ${nbGestes} geste${s(nbGestes)} fait${s(nbGestes)}, ${etat.f} flocon${s(etat.f)} et ${etat.p} pub${s(etat.p)} au tapis.${bebesNes().length?` ${pluriel(bebesNes().length,'bébé')} au chaud.`:''}`:`Zéro geste, ${etat.f} flocon${s(etat.f)}. Belle descente. Et tes mots de passe, on en parle ?`}</p></header>
   <div class="corps">${tout?nerd:''}<div class="bilan">${essentiels.map(([t, k]) => `<button data-va="${parseInt(k)}" class="${estFait(k)?'ok':''}"><b>${t}</b><i>${estFait(k)?'Fait ✓':'Y aller'}</i></button>`).join('')}</div><div id="blocrdv">${blocRdv()}</div>${promesses.length?`<h3>Tu m’as fait ${promesses.length} promesse${s(promesses.length)}</h3><p>Je les ai notées. J’ai une très bonne mémoire, et de grands yeux.</p><p class="prom">${promesses.map(i=>`<button data-va="${i}">${ETAPES[i].t}</button>`).join('')}</p>`:''}${pli('Et après : la routine', `<p>Le grand rangement ne se refait pas. Ces huit gestes, une fois par trimestre, suffisent.</p><ul>${ROUTINE.map(r=>`<li>${r}</li>`).join('')}</ul>`)}${pli('Tu veux tout, dans le détail ?', '<p>Voici le guide complet à imprimer, en 13 étapes : <a href="guide/Le-grand-rangement-d-hiver.pdf">en couleur</a> ou <a href="guide/Le-grand-rangement-d-hiver_eco-encre.pdf">en éco-encre</a>.</p>')}
   ${tout?'':nerd}</div>
-  <footer><button data-a="tour">Refaire un tour</button>${tout?'<button class="go" data-a="grotte">Entrer dans la grotte →</button>':`<button class="go" data-va="${manque}">Finir l’étape ${manque+1} →</button>`}</footer></article>`;
+  <footer><button data-a="tour">Refaire un tour</button>${tout?'<button class="go" data-a="suite">Continuer à skier →</button>':`<button class="go" data-va="${manque}">Finir l’étape ${manque+1} →</button>`}</footer></article>`;
 }
 
 // La carte du sommet, au bout du niveau secret
@@ -569,7 +579,7 @@ function infos() {
   carte.hidden = false;
   carte.className = 'on';
   carte.innerHTML=`<article style="--pc:#FBD9C3"><header><small><span>Édition 2026-2027</span></small><h2>À propos du guide</h2><p>Tout a été vérifié en décembre 2026 et vaut pour cette saison. Le guide sera actualisé ensuite.</p></header>
-  <div class="corps"><h3>Les outils</h3><p>Ceux <b>en vert</b> sont open source et utilisables gratuitement. Le signe † marque les exceptions : gratuits, mais pas entièrement open source (DuckDuckGo, Qwant, WizTree, TrueNAS).</p>${/claude/.test(location.hostname)||location.protocol==='file:'?'':'<h3>Le guide complet à imprimer</h3><p><a href="guide/Le-grand-rangement-d-hiver.pdf">En couleur</a> ou <a href="guide/Le-grand-rangement-d-hiver_eco-encre.pdf">en version éco-encre</a>, en PDF.</p>'}<h3>Tes données</h3><p>Tes coches sont enregistrées dans ce navigateur, sur cet appareil. Personne d’autre ne les voit.</p><h3>Sources</h3><ol>${SOURCES.map(s=>`<li>${s}</li>`).join('')}</ol><p>* Étude évaluée par les pairs. Les conseils sans source relèvent de l’usage courant.</p><h3>Open source</h3><p>Tout est public sur <a href="https://github.com/ArnGui/rangement-hiver" target="_blank" rel="noopener">GitHub</a> : le code sous licence MIT, les textes, les dessins et le guide sous licence CC BY-SA 4.0. Reprends, adapte, partage, en citant la source.</p><h3>Merci</h3><p>L’idée du monde en papier vient du <a href="https://github.com/andrewwoan/mr-pandas-psychologically-safe-portfolio" target="_blank" rel="noopener">portfolio de Mr. Panda</a>, d’Andrew Woan. Dessins et code sont originaux, avec Three.js et la police Atkinson Hyperlegible.</p><p class="signe">Jeu fait avec le <svg viewBox="0 0 24 24" role="img" aria-label="cœur"><path d="M12 21C4 15 2 10.500 3.500 7 5 3.500 9.500 3.500 12 7c2.500-3.500 7-3.500 8.500 0C22 10.500 20 15 12 21z" fill="#E5446D" stroke="#B3224F" stroke-width="1.800"/></svg> par Arnaud G. et Claude, évidemment.</p><p><button data-a="zero">Tout décocher et recommencer</button></p></div>
+  <div class="corps"><h3>Les outils</h3><p>Ceux <b>en gras</b> sont open source et utilisables gratuitement. Le signe † marque les exceptions : gratuits, mais pas entièrement open source (DuckDuckGo, Qwant, WizTree, TrueNAS).</p>${/claude/.test(location.hostname)||location.protocol==='file:'?'':'<h3>Le guide complet à imprimer</h3><p><a href="guide/Le-grand-rangement-d-hiver.pdf">En couleur</a> ou <a href="guide/Le-grand-rangement-d-hiver_eco-encre.pdf">en version éco-encre</a>, en PDF.</p>'}<h3>Tes données</h3><p>Tes coches sont enregistrées dans ce navigateur, sur cet appareil. Personne d’autre ne les voit.</p><h3>Sources</h3><ol>${SOURCES.map(s=>`<li>${s}</li>`).join('')}</ol><p>* Étude évaluée par les pairs. Les conseils sans source relèvent de l’usage courant.</p><h3>Open source</h3><p>Tout est public sur <a href="https://github.com/ArnGui/rangement-hiver" target="_blank" rel="noopener">GitHub</a> : le code sous licence MIT, les textes, les dessins et le guide sous licence CC BY-SA 4.0. Reprends, adapte, partage, en citant la source.</p><h3>Merci</h3><p>L’idée du monde en papier vient du <a href="https://github.com/andrewwoan/mr-pandas-psychologically-safe-portfolio" target="_blank" rel="noopener">portfolio de Mr. Panda</a>, d’Andrew Woan. Dessins et code sont originaux, avec Three.js et la police Atkinson Hyperlegible.</p><p class="signe">Jeu fait avec le <svg viewBox="0 0 24 24" role="img" aria-label="cœur"><path d="M12 21C4 15 2 10.500 3.500 7 5 3.500 9.500 3.500 12 7c2.500-3.500 7-3.500 8.500 0C22 10.500 20 15 12 21z" fill="#E5446D" stroke="#B3224F" stroke-width="1.800"/></svg> par Arnaud G. et Claude, évidemment.</p><p><button data-a="zero">Tout décocher et recommencer</button></p></div>
   <footer><button class="go" data-a="fermer">Retour à la piste</button></footer></article>`;
 }
 
@@ -873,7 +883,8 @@ function faire(k) {
   // L'étape vient d'être bouclée ? La chouette demande un serment, une fois.
   // Si oui : prime de 20 flocons (une seule fois), récompense, bébé, fête.
   // Si non : le geste se décoche.
-  if (etapeBouclee(i) && !etat.o['e' + i]) return demander(`Regarde-moi dans les yeux. ${ETAPES[i].c[1]}`, 'Oui, juré', 'Euh… non', () => {
+  // Dans les zones secrètes, pas de question : une case cochée reste cochée.
+  const boucler = () => {
     etat.o['e' + i] = 1;
     delete etat.j[i];  // la promesse est tenue
     const prime = !etat.o['f' + i], lot = ETAPES[i].r;
@@ -892,7 +903,8 @@ function faire(k) {
     else if (ensuite) setTimeout(ensuite, nouveau ? 3700 : 2300);
     [523, 659, 784, 1047].forEach((f, q) => blip(f, .16, q * .09));
     fete(i);
-  }, enSilence => {
+  };
+  if (etapeBouclee(i) && !etat.o['e' + i]) return estSecrete(i) ? boucler() : demander(`Regarde-moi dans les yeux. ${ETAPES[i].c[1]}`, 'Oui, juré', 'Euh… non', boucler, enSilence => {
     decocher([k], i);
     if (enSilence) return;
     rafraichir(i, k);
@@ -900,7 +912,7 @@ function faire(k) {
   });
 
   // Trois gestes en moins de 6 secondes : soupçon (une fois par étape)
-  if (cochesRecentes.length > 2 && !etat.o['s' + i]) {
+  if (!estSecrete(i) && cochesRecentes.length > 2 && !etat.o['s' + i]) {
     const suspects = cochesRecentes.map(s => s.k);
     return demander('Trois gestes en quelques secondes. Soit tu vas très vite, soit tu me racontes des salades.', 'C’était déjà fait', 'Bon, j’avoue', () => {
       etat.o['s' + i] = 1;
@@ -1182,6 +1194,10 @@ $('carte').addEventListener('click', ev => {
 });
 let confirmeZero = 0;  // « Tout décocher » demande deux clics
 $('carte').addEventListener('click', ev => {
+  if (ev.target.closest('.geste .agir, .geste .cas summary')) {
+    const fait = $('carte').querySelector('[data-fait]');
+    if (fait) { liensOuverts.add(fait.dataset.fait); fait.classList.add('go'); }
+  }
   const lien = ev.target.closest('[data-lien]');  // « Le faire maintenant » : on note l'heure du départ
   if (lien) { etat.lien = { k: lien.dataset.lien, t: Date.now() }; sauvegarder(); return; }
   const rdv = ev.target.closest('[data-rk],[data-rt],[data-rdv]');
@@ -1203,12 +1219,15 @@ $('carte').addEventListener('click', ev => {
   if (!bouton) return;
   const action = bouton.dataset.a;
   if (action === 'fermer') fermer();
-  if (action === 'suite') partir();
+  if (action === 'suite') {
+    const auChalet = estChalet(carteOuverte);
+    partir();
+    if (auChalet) bravo('La grotte est juste à droite.', 2600);  // au joueur d'y aller
+  }
   if (action === 'plustard') plusTard();
   if (action === 'passer') { etat.o.echp = 1; sauvegarder(); renduEtape(0, 1); }
   if (action === 'chalet') aller(NB_PRINCIPALES);
   if (action === 'tour') refaireTour();
-  if (action === 'grotte') aller(NB_PRINCIPALES + 1);  // direction la grotte, et la zone A
   if (action === 'infos') infos();
   if (action === 'glisse') { chausser(); vestiaire(); }
   if (action === 'zero') {
@@ -2264,8 +2283,8 @@ function pancarteDessin(i) {
     [nomEtape(i), 135, 46, 30, 'M', '#33162B', 'center'],
     [ok ? 'bouclée !' : !nbGestesFaits(i) && etat.j[i] ? 'promis…' : nbGestesFaits(i) + ' / ' + e.d.length, 135, 82, 26, 'N', ok ? '#0B5A53' : '#33162B', 'center'],
   ];
-  // Un poteau et une flèche, colorée quand l'étape est bouclée
-  ART['pan' + i] = { w, h: 210, t, s: `<g stroke="#D9305F" stroke-width="5" stroke-linejoin="round"><path d="M122 100h26v104h-26z" fill="#F5AE82"/><path d="M8 22q0-14 14-14h206l36 47-36 47H22q-14 0-14-14z" fill="${ok?CHAPITRES[chapitreDe(i)][1]:'#fff'}"/></g>` };
+  // Un poteau (haut, pour dépasser de la luge) et une flèche, colorée quand l'étape est bouclée
+  ART['pan' + i] = { w, h: 285, t, s: `<g stroke="#D9305F" stroke-width="5" stroke-linejoin="round"><path d="M122 100h26v179h-26z" fill="#F5AE82"/><path d="M8 22q0-14 14-14h206l36 47-36 47H22q-14 0-14-14z" fill="${ok?CHAPITRES[chapitreDe(i)][1]:'#fff'}"/></g>` };
 }
 for (let i = 0; i < NB_ETAPES; i++) {
   if (estChalet(i)) continue;
@@ -2303,6 +2322,9 @@ CHAPITRES.forEach(([nom, , , i], c) => {
 // Le panneau à l'entrée de la ville
 ART.fuck = { w: 430, h: 300, t: [['FUCK LES GÉANTS', 215, 64, 38, 'M', '#33162B', 'center'], ['du Net', 215, 103, 30, 'N', '#33162B', 'center']], s: `<g stroke="#D9305F" stroke-width="5" stroke-linejoin="round"><path d="M60 110h24v184H60zM346 110h24v184h-24z" fill="#F5AE82"/><rect x="10" y="14" width="410" height="106" rx="14" fill="#FBEE86"/></g>` };
 poser('fuck', X_PANNEAU, -1.7, 1.05, { s: 9 });
+// La pancarte qui indique la grotte, entre le chalet et son entrée
+ART.versgrotte = { w: 270, h: 210, t: [['La grotte', 128, 64, 30, 'M', '#33162B', 'center']], s: `<g stroke="#D9305F" stroke-width="5" stroke-linejoin="round"><path d="M122 100h26v104h-26z" fill="#F5AE82"/><path d="M8 22q0-14 14-14h206l36 47-36 47H22q-14 0-14-14z" fill="#DDD1F3"/></g>` };
+poser('versgrotte', X_GROTTE - 3.4, -.95, .86, { s: 9 });
 // Les flocons à attraper (en sautant) et les pubs à renverser (en fonçant dedans).
 // Les flocons flottent à trois hauteurs : 1,05, 1,75 ou 2,2 m. Pas de
 // flocon une étape sur trois, pour ne pas lasser.
@@ -3362,11 +3384,13 @@ function avancer(dt, muet) {
   const but = haut ? Math.max(carteOuverte >= 0 || !partieLancee ? 20 : 15, Math.min(31, 9.6 / (2 * tan * w / h))) : 18;
   dist += (but - dist) * Math.min(1, dt * 3);
   const ppu = h / (2 * tan * dist);
+  // Sur téléphone, le sol se pose sur le bord de la carte, quelle que soit sa hauteur
+  const decalage = boite => borne(.635 - (boite.offsetTop + (boite.firstElementChild?.offsetTop ?? 0)) / h, .1, .5);
   let ox = partieLancee ? (haut ? .35 : luges[1].g.visible ? 1.2 : 2.1) * Math.sin(vire * Math.PI / 2) : (haut ? 0 : -w * .17 / ppu + 0), oy = 0;
   if (carteOuverte >= 0) {
-    if (haut) { ox = 1.0; oy = -h * .315 / ppu; }
+    if (haut) { ox = 1.0; oy = -h * decalage($('carte')) / ppu; }
     else ox = .75 + Math.min(500, w * .46) / 2 / ppu;
-  } else if (!partieLancee && haut) oy = -h * .475 / ppu;
+  } else if (!partieLancee && haut) oy = -h * decalage($('accueil')) / ppu;
   // La caméra rejoint sa cible en douceur, et regarde un peu devant quand on va vite
   const e = moinsDeMouvement ? 1 : Math.min(1, dt * 3.4);
   dx += (ox + borne(v * .16, -1, 1.3) - dx) * e;

@@ -46,7 +46,9 @@ def bouton(b):
 jeu = []
 for e in ETAPES:
     assert all(len(phrase.split()) <= 15 for _, phrase, _, _ in e['g']), e['t']  # la règle des 15 mots
+    assert len(e['o']) == len(e['g']), e['t']
     jeu.append(dict(
+        o=e['o'],
         t=f(e['t']), p=f(e['p']), u=e['u'], a=e['a'], x=e['x'],
         d=[f(titre) for titre, _, _, _ in e['g']],
         g=[[f(phrase), bouton(b), [[f(x[0]), f(x[1]), [bouton(b2) for b2 in x[2:] if b2]] for x in (plus if isinstance(plus, list) else [plus])] if plus else None] for _, phrase, b, plus in e['g']],

@@ -110,7 +110,7 @@ def parcours(nav, nom, **k):
     g.keyboard.press('Escape')
     g.evaluate('__jeu.poser(__jeu.X_GEANTS-1.5)')
     avancer(g, .5)
-    assert 'Trois géants' in g.inner_text('#carte'), g.inner_text('#carte')[:200]
+    assert 'Trois de moins' in g.inner_text('#carte'), g.inner_text('#carte')[:200]
     deborde(g)
     photo(g, 'ville')
     # Le thermos : une gorgée, et on va plus vite qu'au maximum normal (14)
@@ -129,7 +129,9 @@ def parcours(nav, nom, **k):
     assert g.locator('.bilan .ok').count() == 4
     # Tout est fait : il suffit d'aller à droite pour entrer dans la grotte
     assert 'tout est fait' in g.inner_text('#carte h2').lower()
-    g.keyboard.press('Escape')
+    assert g.locator('[data-a=grotte]').count() == 0  # on n'y entre qu'en skiant
+    g.click('#carte footer .go')
+    assert not g.is_visible('#carte')
     assert not partie(g)['secret']
     g.keyboard.down('ArrowRight')
     avancer(g, .7)

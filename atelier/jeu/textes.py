@@ -21,11 +21,13 @@ ECHAUFFEMENT = ("Mets un code sur ton téléphone", "Au moins 6 chiffres. Pas ta
 #       bouton    : (texte, nom du site, adresse), ou None
 #       à déplier : (titre, phrase, bouton...), pour un cas particulier ;
 #                   ou une liste de ces cas, montrés côte à côte ; ou None
+#   o où ça se passe, geste par geste : ordi, tel, deux (l'un ou l'autre), papier, ou None
 #   k « en savoir plus » : (rang du geste concerné en partant de 0, question, réponse[, bouton])
 #   r la récompense : (identifiant, message), ou None pour un simple bébé
 #   c la chouette : (quand on part sans rien faire, avant de valider l'étape)
 ETAPES = [
 dict(t="Tes mots de passe", p="Un coffre-fort les retient à ta place. Toi, tu n'en retiens qu'un.", u="20 min", a="s1", x=["cle", .8],
+ o=["deux", "deux", "papier", "deux"],
  g=[("Installe Bitwarden", "C'est un coffre-fort gratuit, qui retient tous tes mots de passe à ta place.", ("Installer Bitwarden", "Bitwarden", "https://bitwarden.com/download/"), None),
     ("Crée la clé du coffre", "Bitwarden demande un mot de passe. Prends cinq mots au hasard, écris-les sur papier.", None, None),
     ("Complète la feuille", "Ajoute le mot de passe de ta boîte mail, en secours. Range-la loin de l'ordi.", None, None),
@@ -39,6 +41,7 @@ dict(t="Tes mots de passe", p="Un coffre-fort les retient à ta place. Toi, tu n
  c=("Donc ton mot de passe reste le prénom du chat, suivi de 2019. D'accord.", "Les cinq mots et le mot de passe du mail sont sur papier, loin de l'ordi ?")),
 
 dict(t="Ton navigateur", p="Moins de pubs, moins de pistage, en dix minutes.", u="10 min", a="s5", x=None,
+ o=["deux", "ordi", "ordi", "deux"],
  g=[("Installe Firefox", "Pour aller sur Internet, comme Chrome, mais sans Google. C'est gratuit.", ("Télécharger Firefox", "Firefox", "https://www.firefox.com/fr/"), None),
     ("Récupère tes favoris", "Firefox te le propose au démarrage. Dis oui.", None, None),
     ("Ajoute uBlock Origin", "Il bloque les pubs. Tu n'as rien à régler.", ("Ajouter uBlock Origin", "uBlock Origin", "https://addons.mozilla.org/fr/firefox/addon/ublock-origin/"), None),
@@ -50,6 +53,7 @@ dict(t="Ton navigateur", p="Moins de pubs, moins de pistage, en dix minutes.", u
  c=("Tu vas continuer à fermer des pop-ups à la main. Courageux.", "Firefox s'ouvre bien quand tu cliques sur un lien ?")),
 
 dict(t="Tes documents", p="Écrire, compter, présenter. Sans abonnement.", u="15 min", a="s15", x=None,
+ o=["ordi", "ordi", "ordi"],
  g=[("Installe LibreOffice", "Comme Word et Excel, mais gratuit et sans compte. Le don est facultatif.", ("Télécharger LibreOffice", "LibreOffice", "https://www.libreoffice.org/download/"), None),
     ("Ouvre un vrai document", "Prends un de tes fichiers Word ou Excel, et ouvre-le avec.", None, None),
     ("Enregistre-le en .docx", "Comme ça, tout le monde pourra l'ouvrir.", None, None)],
@@ -60,6 +64,7 @@ dict(t="Tes documents", p="Écrire, compter, présenter. Sans abonnement.", u="1
  c=("Payer tous les mois pour écrire une liste de courses. Je ne juge pas. Si, un peu.", "Tu as ouvert un vrai fichier à toi, pas juste le logiciel ?")),
 
 dict(t="Tes trois copies", p="L'ordi lâche ? Tu râles, et tu retrouves tout.", u="1 h", a="s11", x=None,
+ o=["ordi", "ordi", "ordi", None],
  g=[("Rassemble ce qui compte", "Sur l'ordi, crée un dossier « À sauver ». Glisses-y tes photos et tes papiers.", None, None),
     ("Copie-le sur un disque", "Branche un disque externe et glisse le dossier dessus. Ouvre trois fichiers pour vérifier.", None, None),
     ("Débranche-le", "Un disque débranché ne craint ni virus ni fausse manip.", None, None),
@@ -73,6 +78,7 @@ dict(t="Tes trois copies", p="L'ordi lâche ? Tu râles, et tu retrouves tout.",
  c=("Un disque ne prévient pas avant de lâcher. Moi, je préviens.", "Le disque est débranché, et tu as ouvert trois fichiers dessus ?")),
 
 dict(t="Adieu Gmail", p="On déménage en douceur, sans rien perdre.", u="40 min", a="s10", x=None,
+ o=["deux", "ordi", "deux", None],
  g=[("Crée ton adresse Proton Mail", "Une boîte mail gratuite et sans pub. Note son mot de passe sur ta feuille.", ("Créer mon adresse", "Proton Mail", "https://proton.me/fr/mail"), ("Pas de Gmail ?", "Passe à l'étape suivante, ou crée ton adresse quand même.", None)),
     ("Relie Gmail", "Tes nouveaux mails arriveront tout seuls chez Proton.", ("Voir comment faire", "l'aide de Proton (en anglais)", "https://proton.me/support/switch-from-gmail-to-proton"), None),
     ("Préviens les importants", "Banque, impôts, Ameli, employeur. Le reste suivra.", None, None),
@@ -85,6 +91,7 @@ dict(t="Adieu Gmail", p="On déménage en douceur, sans rien perdre.", u="40 min
  c=("Tes milliers de mails non lus te disent à demain. Comme hier.", "Tu t'es envoyé un mail d'essai, et il est arrivé ?")),
 
 dict(t="La double authentification", p="On te vole ton mot de passe ? Il ne suffit plus.", u="20 min", a="s2", x=None,
+ o=["deux", "papier", "deux"],
  g=[("Protège ta boîte mail", "En plus du mot de passe, on te demandera un code. Choisis ta boîte :", None,
      [("Proton", "Proton n'envoie pas de SMS, il faut une appli de codes. Installe Ente Auth, note son mot de passe sur ta feuille, puis suis l'aide.", ("1. Installer Ente Auth", "Ente Auth", "https://ente.com/auth/"), ("2. Voir l'aide de Proton", "l'aide de Proton", "https://proton.me/fr/support/2fa-authenticator-app")),
       ("Google", "Un code par SMS suffit pour commencer. Google appelle ça « validation en deux étapes ».", ("Voir l'aide de Google", "l'aide de Google", "https://support.google.com/accounts/answer/185839?hl=fr")),
@@ -98,6 +105,7 @@ dict(t="La double authentification", p="On te vole ton mot de passe ? Il ne suff
  c=("Une seule serrure, et la clé sous le paillasson.", "Les codes de secours sont sur la feuille, pas dans le téléphone ?")),
 
 dict(t="Ton téléphone", p="Plus calme, et inutile pour un voleur.", u="20 min", a="s6", x=None,
+ o=["tel", "tel", "tel"],
  g=[("Active l'antivol", "Dans Paramètres, cherche « vol ». Marche sur iPhone et Android.", None, None),
     ("Fais taire les applis", "Garde les notifications des humains. Coupe les autres.", None, None),
     ("Fais le ménage", "Supprime les applis non ouvertes depuis trois mois.", None, None)],
@@ -108,6 +116,7 @@ dict(t="Ton téléphone", p="Plus calme, et inutile pour un voleur.", u="20 min"
  c=("Combien de notifications depuis le début de la piste ? Je demande, c'est tout.", "Tu as vraiment supprimé des applis, ou tu les as rangées dans un dossier ?")),
 
 dict(t="Ton argent", p="Personne ne se sert sans que tu le saches.", u="15 min", a="s3", x=["loupe", .85],
+ o=["tel", None, "deux"],
  g=[("Active les alertes", "Dans l'appli de ta banque : une alerte à chaque paiement.", None, None),
     ("Retiens ce réflexe", "« La banque » appelle ? Raccroche, et rappelle le numéro de ta carte.", None, None),
     ("Protège tes papiers", "Avant d'envoyer ta carte d'identité, écris dessus à qui elle est destinée.", ("Ouvrir Filigrane Facile", "Filigrane Facile", "https://filigrane.beta.gouv.fr/"), None)],
@@ -118,6 +127,7 @@ dict(t="Ton argent", p="Personne ne se sert sans que tu le saches.", u="15 min",
  c=("Si quelqu'un paie avec ta carte ce soir, tu l'apprends quand ?", "L'alerte de paiement, tu l'as déjà vue s'afficher une fois ?")),
 
 dict(t="Ton ordi", p="À jour, plus léger, tranquille.", u="40 min", a="s4", x=None,
+ o=["ordi", "ordi", "ordi"],
  g=[("Installe les mises à jour", "Celles que tu repousses depuis trois semaines. Oui, celles-là.", None, None),
     ("Regarde ta version", "Touche Windows + R, puis tape winver. Sur Mac, passe.", None, ("J'ai Windows 10", "Passe à Windows 11 si ton ordi le permet. Sinon, inscris-toi aux mises à jour prolongées.", ("Voir comment faire", "Microsoft", "https://www.microsoft.com/fr-fr/windows/extended-security-updates"))),
     ("Fais le ménage", "Supprime les logiciels que tu n'ouvres jamais.", None, None)],
@@ -128,6 +138,7 @@ dict(t="Ton ordi", p="À jour, plus léger, tranquille.", u="40 min", a="s4", x=
  c=("Me le rappeler demain. Me le rappeler demain. Me le rappeler demain.", "L'ordi a redémarré, et il ne réclame plus rien ?")),
 
 dict(t="Tes fichiers", p="Quatre dossiers, et un bureau qui respire.", u="20 min", a="s8", x=None,
+ o=["ordi", "ordi", "ordi", "ordi"],
  g=[("Crée quatre dossiers", "À trier, Papiers, Photos, Archives.", None, None),
     ("Vide ton bureau", "Glisse tout dans « À trier ». Oui, tout.", None, None),
     ("Archive sans ouvrir", "Ce qui dort depuis deux ans va dans « Archives ».", None, None),

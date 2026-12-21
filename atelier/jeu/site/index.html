@@ -924,6 +924,10 @@ kbd {
   align-items: flex-start;
   padding: 6px 0;
   cursor: pointer;
+  /* un appui un peu long coche la case, au lieu de sélectionner le texte */
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
 }
 .abord label {
   font-weight: 600;
@@ -960,7 +964,7 @@ kbd {
   text-decoration: line-through;
 }
 .corps b {
-  color: var(--v);
+  color: inherit;
 }
 .note b,
 .note strong {
@@ -1009,8 +1013,8 @@ kbd {
 }
 #carte .croix {
   position: absolute;
-  right: 10px;
-  bottom: 8px;
+  right: 6px;
+  top: 2px;
   width: 44px;
   min-height: 44px;
   padding: 0;
@@ -1019,9 +1023,29 @@ kbd {
   font-size: 28px;
   line-height: 1;
 }
-#carte .croix ~ *,
-#carte header p:has(+ .croix) {
-  padding-right: 40px;
+#carte header:has(.croix) small {
+  padding-right: 34px;
+}
+/* L'étiquette « Sur ton ordi », à côté du numéro du geste */
+.geste small {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+.ou {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px 3px 8px;
+  border-radius: 14px;
+  background: #fbee86;
+}
+.ou svg,
+.geste.echauf .ou svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
 }
 .faits {
   display: flex;
@@ -1345,6 +1369,20 @@ kbd {
     height: 56%;
     justify-content: flex-end;
   }
+  /* La barre des étapes s'efface derrière une carte : elle touchait ses boutons */
+  body:has(#carte:not([hidden]) article):not(:has(#carte .etapes)) #piste {
+    display: none;
+  }
+  #carte:not(:has(.etapes)) {
+    bottom: 18px;
+    height: 62%;
+  }
+  #accueil #jouer:only-of-type,
+  #accueil #reprendre {
+    width: 100%;
+    min-height: 54px;
+    font-size: 18px;
+  }
   #carte.on ~ #pad,
   #pad.off {
     display: none;
@@ -1543,10 +1581,7 @@ kbd {
 <!-- L'accueil. Au retour, jeu.js le remplace par l'écran « Te revoilà ! » -->
 <section id="accueil"><div>
   <h1>Le grand rangement d’hiver</h1>
-  <p class="sous">Reprends le contrôle de ta vie numérique. Une chouette à skis t’accompagne.</p>
-  <p>Dix étapes, un geste à la fois. Les quatre premières suffisent déjà à changer beaucoup de choses.</p>
-  <h2>Et fuck les géants du Net</h2>
-  <p>Google, Apple, Meta, Amazon et Microsoft gardent nos mails, nos photos et nos trajets. On leur reprend tout, un service à la fois.</p>
+  <p class="sous">Reprends le contrôle de ta vie numérique, un geste à la fois. Une chouette à skis t’accompagne.</p>
   <div class="bas"><button class="go" id="jouer">Chausser les skis</button><div class="touches"><span><kbd>←</kbd> <kbd>→</kbd> skier</span><span><kbd>Espace</kbd> sauter</span></div></div>
   <div class="pdf"><b>Le guide complet à imprimer</b> <span>PDF, 20 pages A4</span><div><a href="https://rangement.arnaudguillard.com/guide/Le-grand-rangement-d-hiver.pdf" download target="_blank" rel="noopener">Version couleur</a><a href="https://rangement.arnaudguillard.com/guide/Le-grand-rangement-d-hiver_eco-encre.pdf" download target="_blank" rel="noopener">Version éco-encre</a></div></div>
   <small>Édition 2026-2027, actualisée ensuite. Projet open source, <a href="https://github.com/ArnGui/rangement-hiver" target="_blank" rel="noopener">le code est sur GitHub</a>. Tes coches restent dans ton navigateur, et la chouette voit quand tu triches.</small>
